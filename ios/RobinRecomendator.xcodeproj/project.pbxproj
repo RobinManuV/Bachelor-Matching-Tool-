@@ -20,6 +20,7 @@
 		9D39E4B481B293014D368879 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C0AA08AD9A77B54FD198DFB /* RootView.swift */; };
 		A0A3BE29EF09F624F5F1390A /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD387E3B2D74843DCACD9E05 /* Models.swift */; };
 		ABBC20C6F7D665AF7E916763 /* QuestionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D7681634544B365096CE6520 /* QuestionView.swift */; };
+		AD12910F51F7E2E7CEF491CC /* FlightWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FEAFBD5529F1C0EE0774DC4 /* FlightWindow.swift */; };
 		BED2840D6C39889655BCAA5A /* RobinFlightVisuals.swift in Sources */ = {isa = PBXBuildFile; fileRef = AAA23444B07716391756431C /* RobinFlightVisuals.swift */; };
 		C02754C0380D4D71FADA70B1 /* RobinRecomendatorApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DEC913D9CB14ECCD4D1600B /* RobinRecomendatorApp.swift */; };
 		CBAB1BC83BB39E85E958568C /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = DB2FA9DEDB068FDDD8EB4248 /* PrivacyInfo.xcprivacy */; };
@@ -30,6 +31,7 @@
 /* Begin PBXFileReference section */
 		08F77CBC19D8E0E3E3185F5C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		0DEC913D9CB14ECCD4D1600B /* RobinRecomendatorApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RobinRecomendatorApp.swift; sourceTree = "<group>"; };
+		0FEAFBD5529F1C0EE0774DC4 /* FlightWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlightWindow.swift; sourceTree = "<group>"; };
 		1032EFA69B304F53D26E1D1E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		18D600F1CF2C01C7519EE07F /* QuestionnaireView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionnaireView.swift; sourceTree = "<group>"; };
 		2953B337AB27181D79AF3169 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
@@ -78,6 +80,7 @@
 		0E51C617BBFCC92FC42816B0 /* Questionnaire */ = {
 			isa = PBXGroup;
 			children = (
+				0FEAFBD5529F1C0EE0774DC4 /* FlightWindow.swift */,
 				18D600F1CF2C01C7519EE07F /* QuestionnaireView.swift */,
 				D7681634544B365096CE6520 /* QuestionView.swift */,
 			);
@@ -269,6 +272,7 @@
 				52F2CE37A68A1A1D4EFCC122 /* AgeConsentView.swift in Sources */,
 				7F3B26303B1FF68D02D5F36B /* AuthSessionStore.swift in Sources */,
 				6D959D1CA1DD6A61106A142B /* AuthView.swift in Sources */,
+				AD12910F51F7E2E7CEF491CC /* FlightWindow.swift in Sources */,
 				8FDDE8C5C28D2483F169E920 /* HistoryView.swift in Sources */,
 				D8959D88690E0C334B8B9EE5 /* HomeView.swift in Sources */,
 				A0A3BE29EF09F624F5F1390A /* Models.swift in Sources */,
