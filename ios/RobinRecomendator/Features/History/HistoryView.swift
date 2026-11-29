@@ -4,7 +4,14 @@ struct HistoryView: View {
     @EnvironmentObject private var auth: AuthSessionStore
     @State private var sessions: [StudentSession] = []; @State private var message: String?
     var body: some View { NavigationStack { List {
-        Section { HStack { RobinSectionHeading(eyebrow: "Registro de viaje", title: "Tus vuelos"); Spacer(); Image(systemName: "airplane.departure").font(.title2).foregroundStyle(Color.robinAmber) }.padding(.vertical, 8) }.listRowBackground(Color.clear)
+        Section {
+            VStack(alignment: .leading, spacing: 13) {
+                RobinSectionHeading(eyebrow: "Registro de viaje", title: "Tus vuelos")
+                RobinSkyScene(plane: "RobinPlaneAway", height: 145)
+                HStack { Text("TODAS TUS RUTAS"); Spacer(); Text("\(sessions.count) VUELOS") }
+                    .font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(Color.robinMuted)
+            }.padding(.vertical, 8)
+        }.listRowBackground(Color.clear)
         if sessions.isEmpty { ContentUnavailableView("Aún no hay historial", systemImage: "clock.arrow.circlepath", description: Text(message ?? "Cuando completes una recomendación, aparecerá aquí.")) }
         ForEach(sessions) { session in NavigationLink { HistoryDetailView(session: session) } label: { SessionCard(session: session) }.listRowBackground(Color.clear).listRowSeparator(.hidden) }
     }.listStyle(.plain).background(Color.robinCream).navigationTitle("Historial").task { await load() }.refreshable { await load() } } }

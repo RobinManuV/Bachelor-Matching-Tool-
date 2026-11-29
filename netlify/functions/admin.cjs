@@ -43,14 +43,19 @@ async function refresh(body) {
 }
 
 async function listSessions(profile) {
-  let query = getAdminClient().from('matching_sessions').select('*,recommendation_feedback(program_code,decision,created_at)').order('created_at', { ascending: false }).limit(500);
-  if (profile.role === 'school') {
-    if (!profile.school_id) return [];
-    query = query.eq('school_id', profile.school_id);
+  if (profile.role === 'school' && !profile.school_id) return [];
+  const sessions = [];
+  for (let from = 0; ; from += 1000) {
+    let query = getAdminClient().from('matching_sessions')
+      .select('*,recommendation_feedback(program_code,decision,created_at)')
+      .order('created_at', { ascending: false }).order('id', { ascending: false })
+      .range(from, from + 999);
+    if (profile.role === 'school') query = query.eq('school_id', profile.school_id);
+    const { data, error } = await query;
+    if (error) throw error;
+    sessions.push(...(data || []).map((session) => sessionForRole(session, profile)));
+    if (!data || data.length < 1000) return sessions;
   }
-  const { data, error } = await query;
-  if (error) throw error;
-  return (data || []).map((session) => sessionForRole(session, profile));
 }
 
 async function listApplications(profile) {

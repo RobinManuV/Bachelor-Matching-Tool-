@@ -4,7 +4,16 @@ struct ProfileView: View {
     @EnvironmentObject private var auth: AuthSessionStore
     @State private var showDelete = false; @State private var message: String?
     var body: some View { NavigationStack { Form {
-        Section { HStack(spacing: 15) { Image("RobinPlane").resizable().scaledToFit().frame(width: 90, height: 65); VStack(alignment: .leading, spacing: 4) { FlightEyebrow(text: "Tu pasaporte Robin"); Text("Tu perfil").font(.system(size: 25, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy) } }; Label(auth.session?.email ?? "Cuenta", systemImage: "person.crop.circle").font(.headline); Text("Tu historial y tus comentarios solo están disponibles en esta cuenta.").font(.caption).foregroundStyle(.secondary) }
+        Section {
+            VStack(alignment: .leading, spacing: 12) {
+                FlightEyebrow(text: "Tu pasaporte Robin", color: .robinAmber)
+                Text("TU HISTORIA\nDE VUELO")
+                    .font(.system(size: 29, weight: .black, design: .rounded).width(.condensed)).foregroundStyle(.white)
+                RobinSkyScene(height: 145)
+                Text(auth.session?.email ?? "Cuenta").font(.subheadline.bold()).foregroundStyle(.white)
+                Text("Aquí viven tus rutas, tus resultados y tus opiniones.").font(.caption).foregroundStyle(.white.opacity(0.75))
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 8)
+        }.listRowBackground(Color.robinNight)
         Section("Privacidad") { NavigationLink("Datos y recomendaciones") { AccountPrivacyView() }; NavigationLink("Importar historial de Robin") { LegacyImportView() } }
         Section { Button("Cerrar sesión", role: .destructive) { auth.signOut() }; Button("Eliminar mi cuenta", role: .destructive) { showDelete = true } }
         if let message { Text(message).font(.caption) }

@@ -9,7 +9,7 @@ struct ResultsView: View {
                 Text("DESTINOS PARA TI").font(.system(size: 30, weight: .black, design: .rounded).width(.condensed)).foregroundStyle(.white)
                 Text("\(result.suggestions.items.count) carreras seleccionadas según tu perfil y tus respuestas.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.8))
-                Image("RobinPlane").resizable().scaledToFit().frame(height: 120).frame(maxWidth: .infinity)
+                RobinSkyScene(plane: "RobinPlaneSide", height: 155).padding(.vertical, 4)
                 FlightRouteLine()
             }.padding(20).background(Color.robinNight).clipShape(RoundedRectangle(cornerRadius: 22))
             RobinSectionHeading(eyebrow: "Panel de salidas", title: "Tus recomendaciones")
@@ -49,13 +49,41 @@ struct CareerCard: View {
 struct CareerDetailView: View {
     var career: Career; var position: Int; var onFeedback: ((String, String, String) async -> Bool)? = nil
     @State private var comment = ""; @State private var saved: String?; @State private var saving = false; @State private var failed = false
-    var body: some View { Form {
-        Section { Text(career.title).font(.title2.bold()); Text([career.university, career.city].compactMap { $0 }.joined(separator: " · ")); if let reason = career.reason ?? career.explanation { Text(reason) }; if let strengths = career.strengths?.values, !strengths.isEmpty { Label(strengths.joined(separator: " · "), systemImage: "sparkles") } }
-        Section("¿Qué te parece esta opción?") { TextField("Tu opinión (opcional, máx. 500 caracteres)", text: $comment, axis: .vertical).lineLimit(3...6).onChange(of: comment) { _, value in if value.count > 500 { comment = String(value.prefix(500)) } }; HStack { Button("Me interesa") { Task { await submit("approved") } }; Button("No es para mí") { Task { await submit("rejected") } }.tint(.secondary); if saving { ProgressView() } }.disabled(saving) }
-        if let saved { Text(saved == "approved" ? "Opinión guardada. ¡Gracias!" : "Preferencia guardada. La tendremos en cuenta.").foregroundStyle(.green) }
-        if failed { Text("No se pudo guardar la opinión. Inténtalo de nuevo.").foregroundStyle(.red) }
-        if let url = career.website_url, let link = URL(string: url) { Section { Link("Web oficial", destination: link) } }
-    }.scrollContentBackground(.hidden).background(Color.robinCream).navigationTitle("Carrera \(position)") }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack { FlightEyebrow(text: "Destino \(String(format: "%02d", position))", color: .robinAmber); Spacer(); if let score = career.compatibility ?? career.score { Text("\(Int(score.rounded()))% MATCH").font(.system(size: 12, weight: .black, design: .monospaced)).foregroundStyle(Color.robinNight).padding(8).background(Color.robinAmber, in: Capsule()) } }
+                    Text(career.title).font(.system(size: 32, weight: .black, design: .rounded).width(.condensed)).foregroundStyle(.white)
+                    Label([career.university, career.city].compactMap { $0 }.joined(separator: " · "), systemImage: "mappin.and.ellipse").font(.subheadline).foregroundStyle(.white.opacity(0.8))
+                    RobinSkyScene(plane: "RobinPlaneSide", height: 160)
+                }.padding(20).background(Color.robinNight, in: RoundedRectangle(cornerRadius: 24))
+                VStack(alignment: .leading, spacing: 12) {
+                    FlightEyebrow(text: "Por qué encaja contigo")
+                    if let reason = career.reason ?? career.explanation { Text(reason).font(.body).foregroundStyle(Color.robinNavy) }
+                    if let strengths = career.strengths?.values, !strengths.isEmpty {
+                        RobinTicketDivider()
+                        ForEach(strengths, id: \.self) { strength in Label(strength, systemImage: "sparkle").font(.subheadline).foregroundStyle(Color.robinNavy) }
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(20).background(.white, in: RoundedRectangle(cornerRadius: 20))
+                VStack(alignment: .leading, spacing: 14) {
+                    RobinSectionHeading(eyebrow: "Tu opinión mejora la ruta", title: "¿Qué te parece?")
+                    TextField("Cuéntanos qué te gusta o qué cambiarías…", text: $comment, axis: .vertical).lineLimit(3...6)
+                        .onChange(of: comment) { _, value in if value.count > 500 { comment = String(value.prefix(500)) } }
+                        .padding(14).background(.white, in: RoundedRectangle(cornerRadius: 15))
+                    Button { Task { await submit("approved") } } label: { Label("Me interesa", systemImage: "hand.thumbsup.fill").frame(maxWidth: .infinity) }.buttonStyle(RobinPrimaryButtonStyle()).disabled(saving)
+                    Button { Task { await submit("rejected") } } label: { Label("No es para mí", systemImage: "hand.thumbsdown.fill").frame(maxWidth: .infinity).padding(15) }
+                        .foregroundStyle(Color.robinNavy).background(.white, in: RoundedRectangle(cornerRadius: 15)).disabled(saving)
+                    if saving { ProgressView("Guardando tu opinión…") }
+                    if let saved { Text(saved == "approved" ? "Opinión guardada. ¡Gracias!" : "Preferencia guardada. La tendremos en cuenta.").foregroundStyle(.green) }
+                    if failed { Text("No se pudo guardar la opinión. Inténtalo de nuevo.").foregroundStyle(.red) }
+                }
+                if let url = career.website_url, let link = URL(string: url) {
+                    Link(destination: link) { HStack { Text("Web oficial de la carrera"); Spacer(); Image(systemName: "arrow.up.right") }.font(.headline).padding(17).foregroundStyle(Color.robinNavy).background(.white, in: RoundedRectangle(cornerRadius: 16)) }
+                }
+            }.padding(18)
+        }.background(Color.robinCream.ignoresSafeArea()).navigationTitle("Carrera \(position)").navigationBarTitleDisplayMode(.inline)
+    }
     private func submit(_ decision: String) async {
         guard let code = career.program_code, let onFeedback else { failed = true; return }
         saving = true; defer { saving = false }

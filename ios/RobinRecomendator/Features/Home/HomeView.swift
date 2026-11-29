@@ -12,11 +12,11 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 26) {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            FlightEyebrow(text: "Robin Recomendator")
-                            Text("Hola, explorador/a").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Color.robinNavy)
+                            FlightEyebrow(text: "Robin Recomendator · Tu espacio")
+                            Text("Bienvenido a bordo").font(.system(size: 25, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy)
                         }
                         Spacer()
-                        Image(systemName: "paperplane.circle.fill").font(.system(size: 34)).foregroundStyle(Color.robinNavy)
+                        Image(systemName: "airplane.circle.fill").font(.system(size: 37)).foregroundStyle(Color.robinNavy)
                     }
                     hero
                     VStack(alignment: .leading, spacing: 14) {
@@ -62,19 +62,23 @@ struct HomeView: View {
                 Text("DESTINO · TU FUTURO").font(.system(size: 10, weight: .bold, design: .monospaced))
                     .tracking(1).foregroundStyle(.white.opacity(0.72))
             }
-            Text("TU PRÓXIMA\nRUTA EMPIEZA\nAQUÍ")
-                .font(.system(size: 35, weight: .black, design: .rounded).width(.condensed))
-                .lineSpacing(-4).foregroundStyle(.white).padding(.top, 18)
-            Text("Descubre carreras que encajan contigo. Cada respuesta nos acerca al destino correcto.")
-                .font(.subheadline).foregroundStyle(.white.opacity(0.82)).padding(.top, 9).padding(.trailing, 58)
-            Image("RobinPlane").resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 155)
-                .padding(.top, -12).padding(.bottom, -5)
-            FlightRouteLine().padding(.bottom, 16)
+            Text("TU FUTURO\nESTÁ EN EL AIRE")
+                .font(.system(size: 36, weight: .black, design: .rounded).width(.condensed))
+                .lineSpacing(-4).foregroundStyle(.white).padding(.top, 15)
+            Text("Un viaje de preguntas, un mapa de posibilidades y carreras que encajan contigo.")
+                .font(.subheadline).foregroundStyle(.white.opacity(0.84)).padding(.top, 7)
+            RobinSkyScene(height: 174).padding(.top, 18)
+            HStack {
+                Label("TEST PERSONALIZADO", systemImage: "checkmark.seal.fill")
+                Spacer()
+                Text("10 DESTINOS")
+            }.font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(0.8)
+                .foregroundStyle(.white.opacity(0.77)).padding(.vertical, 14)
             Button { showQuiz = true } label: {
-                HStack { Text("Empezar mi test"); Spacer(); Image(systemName: "arrow.up.right") }
+                HStack { Text("Empezar mi viaje"); Spacer(); Image(systemName: "arrow.up.right") }
             }.buttonStyle(RobinPrimaryButtonStyle())
         }
-        .padding(22)
+        .padding(20)
         .background(RoundedRectangle(cornerRadius: 26).fill(
             LinearGradient(colors: [.robinNight, .robinNavy], startPoint: .topLeading, endPoint: .bottomTrailing)))
     }

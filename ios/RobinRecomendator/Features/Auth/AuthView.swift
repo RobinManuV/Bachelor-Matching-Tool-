@@ -24,8 +24,13 @@ struct AuthView: View {
                             }
                             Spacer(minLength: 0)
                         }
-                        Image("RobinPlane").resizable().scaledToFit().frame(height: 165).frame(maxWidth: .infinity)
-                        FlightRouteLine()
+                        RobinSkyScene(height: 184).padding(.top, 6)
+                        HStack {
+                            Text("ORIGEN · TÚ")
+                            Spacer()
+                            Text("DESTINO · TU FUTURO")
+                        }.font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1)
+                            .foregroundStyle(.white.opacity(0.8)).padding(.top, 4)
                     }
                     .padding(24)
                     .background(RoundedRectangle(cornerRadius: 26).fill(
@@ -35,6 +40,7 @@ struct AuthView: View {
                         FlightEyebrow(text: isSignup ? "Tu primer vuelo" : "Bienvenido de nuevo")
                         Text(isSignup ? "Crea tu cuenta" : "Entra a bordo")
                             .font(.system(size: 28, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy)
+                        RobinTicketDivider()
                         VStack(alignment: .leading, spacing: 6) {
                             Text("CORREO ELECTRÓNICO").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1)
                             TextField("tu@correo.com", text: $email)

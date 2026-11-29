@@ -52,3 +52,47 @@ struct RobinSectionHeading: View {
         }
     }
 }
+
+struct RobinSkyScene: View {
+    var plane = "RobinPlaneThree"
+    var height: CGFloat = 172
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var floating = false
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color(red: 0.34, green: 0.60, blue: 0.87), Color(red: 0.78, green: 0.88, blue: 0.97)], startPoint: .top, endPoint: .bottom)
+            Circle().fill(Color.robinCream.opacity(0.72)).frame(width: 90).blur(radius: 10).offset(x: 115, y: -65)
+            cloud(90).offset(x: -118, y: -42)
+            cloud(125).offset(x: 115, y: 58)
+            Image(plane).resizable().scaledToFit()
+                .frame(maxWidth: 270).frame(height: height * 0.78)
+                .offset(x: floating ? 7 : -7, y: floating ? -5 : 4)
+            HStack { Text("RBMT"); Spacer(); Text("EN RUTA · 001") }
+                .font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1.5)
+                .foregroundStyle(Color.robinNight.opacity(0.75))
+                .frame(maxHeight: .infinity, alignment: .bottom).padding(13)
+        }.frame(height: height).frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(.white.opacity(0.45), lineWidth: 1))
+            .onAppear { if !reduceMotion { withAnimation(.easeInOut(duration: 3.2).repeatForever(autoreverses: true)) { floating = true } } }
+            .accessibilityLabel("Robin vuela en su avioneta")
+    }
+
+    private func cloud(_ width: CGFloat) -> some View {
+        Capsule().fill(Color.white.opacity(0.68)).frame(width: width, height: width * 0.23)
+            .overlay(Circle().fill(.white.opacity(0.6)).frame(width: width * 0.5).offset(x: -width * 0.13, y: -width * 0.1))
+    }
+}
+
+struct RobinTicketDivider: View {
+    var body: some View {
+        HStack(spacing: 7) {
+            Circle().fill(Color.robinAmber).frame(width: 7, height: 7)
+            Rectangle().fill(Color.robinNavy.opacity(0.15)).frame(height: 1)
+            Image(systemName: "airplane").font(.caption.bold()).foregroundStyle(Color.robinAmber)
+            Rectangle().fill(Color.robinNavy.opacity(0.15)).frame(height: 1)
+            Circle().stroke(Color.robinAmber, lineWidth: 1.5).frame(width: 8, height: 8)
+        }.accessibilityHidden(true)
+    }
+}
