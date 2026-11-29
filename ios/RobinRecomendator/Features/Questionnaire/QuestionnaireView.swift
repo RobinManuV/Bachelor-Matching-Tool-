@@ -23,12 +23,13 @@ struct QuestionnaireView: View {
                     Section { Button { Task { await submit() } } label: { HStack { Spacer(); if busy { ProgressView() }; Text("Ver mis recomendaciones").bold(); Spacer() } }.disabled(busy) }
                 }
                 if let message { Section { Text(message).foregroundStyle(.red) } }
-            } } else { ProgressView("Cargando cuestionario…").task { await loadConfig() } }
+            } } else if let message { ContentUnavailableView { Label("No pudimos cargar el test", systemImage: "wifi.exclamationmark") } description: { Text(message) } actions: { Button("Reintentar") { self.message = nil; Task { await loadConfig() } } } }
+            else { ProgressView("Cargando cuestionario…").task { await loadConfig() } }
         }.navigationTitle("Nueva recomendación").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cerrar") { Task { await onComplete(); dismiss() } } } } }
     }
     private func valueBinding(_ q: Question) -> Binding<Any> { Binding(get: { answers[q.id] ?? defaultValue(q) }, set: { answers[q.id] = $0 }) }
     private func defaultValue(_ q: Question) -> Any { if q.type == "multi" { return [String]() }; if q.type == "slider" { return q.def ?? q.min ?? 0 }; return "" }
-    private func loadConfig() async { do { config = try await APIClient.shared.decode(RecommenderConfig.self, path: "/api/student/config") } catch { message = error.localizedDescription } }
+    private func loadConfig() async { do { config = try await APIClient.shared.decode(RecommenderConfig.self, path: "/api/student/config"); message = nil } catch { message = error.localizedDescription } }
     private func submit() async {
         guard !areas.isEmpty, let token = auth.session?.accessToken else { message = "Selecciona al menos un área."; return }; busy = true; defer { busy = false }
         let systemName = config?.academicSystems?.first(where: { $0.value == system })?.label ?? ""

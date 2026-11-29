@@ -6,7 +6,7 @@ struct ResultsView: View {
         ScrollView { VStack(alignment: .leading, spacing: 14) {
             Text("Tu próxima ruta").font(.largeTitle.bold()).foregroundStyle(Color.robinNavy)
             Text("Hemos comparado tu perfil con opciones del catálogo. Guarda tus opiniones para que las siguientes recomendaciones se ajusten mejor a ti.").font(.subheadline).foregroundStyle(.secondary)
-            ForEach(Array(result.suggestions.enumerated()), id: \.element.id) { index, career in NavigationLink { CareerDetailView(career: career, position: index + 1) { program, decision, comment in await onFeedback(program, decision, comment) } } label: { CareerCard(career: career, index: index + 1) } }
+            ForEach(Array(result.suggestions.items.enumerated()), id: \.element.id) { index, career in NavigationLink { CareerDetailView(career: career, position: index + 1) { program, decision, comment in await onFeedback(program, decision, comment) } } label: { CareerCard(career: career, index: index + 1) } }
         }.padding() }.background(Color.robinCream).navigationTitle("Resultados").navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -18,7 +18,7 @@ struct CareerDetailView: View {
     var career: Career; var position: Int; var onFeedback: ((String, String, String) async -> Bool)? = nil
     @State private var comment = ""; @State private var saved: String?; @State private var saving = false; @State private var failed = false
     var body: some View { Form {
-        Section { Text(career.title).font(.title2.bold()); Text([career.university, career.city].compactMap { $0 }.joined(separator: " · ")); if let reason = career.reason ?? career.explanation { Text(reason) }; if let strengths = career.strengths, !strengths.isEmpty { Label(strengths.joined(separator: " · "), systemImage: "sparkles") } }
+        Section { Text(career.title).font(.title2.bold()); Text([career.university, career.city].compactMap { $0 }.joined(separator: " · ")); if let reason = career.reason ?? career.explanation { Text(reason) }; if let strengths = career.strengths?.values, !strengths.isEmpty { Label(strengths.joined(separator: " · "), systemImage: "sparkles") } }
         Section("¿Qué te parece esta opción?") { TextField("Tu opinión (opcional, máx. 500 caracteres)", text: $comment, axis: .vertical).lineLimit(3...6).onChange(of: comment) { _, value in if value.count > 500 { comment = String(value.prefix(500)) } }; HStack { Button("Me interesa") { Task { await submit("approved") } }; Button("No es para mí") { Task { await submit("rejected") } }.tint(.secondary); if saving { ProgressView() } }.disabled(saving) }
         if let saved { Text(saved == "approved" ? "Opinión guardada. ¡Gracias!" : "Preferencia guardada. La tendremos en cuenta.").foregroundStyle(.green) }
         if failed { Text("No se pudo guardar la opinión. Inténtalo de nuevo.").foregroundStyle(.red) }
