@@ -10,6 +10,17 @@ struct QuestionnaireView: View {
         NavigationStack { Group {
             if let result { ResultsView(result: result, onFeedback: saveFeedback) }
             else if let config { Form {
+                Section {
+                    HStack(spacing: 14) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            FlightEyebrow(text: "Plan de vuelo · 01/03")
+                            Text("Diseña tu ruta").font(.system(size: 24, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy)
+                            Text("Tus intereses y respuestas nos ayudan a elegir destinos académicos.").font(.subheadline).foregroundStyle(Color.robinMuted)
+                        }
+                        Spacer(minLength: 0)
+                        Image("RobinPlane").resizable().scaledToFit().frame(width: 88, height: 78)
+                    }.padding(.vertical, 8)
+                }.listRowBackground(Color.robinPaper)
                 Section("1 · Áreas que te interesan") { ForEach(config.areaLabels.keys.sorted(), id: \.self) { key in Toggle(config.areaLabels[key] ?? key.capitalized, isOn: Binding(get: { areas.contains(key) }, set: { enabled in if enabled { areas.insert(key) } else { areas.remove(key) } })) } }
                 if !areas.isEmpty {
                     let blocks = [config.Q_GENERAL] + areas.sorted().compactMap { config.Q_AREAS[$0] } + [config.Q_VOCACIONAL]
@@ -20,10 +31,10 @@ struct QuestionnaireView: View {
                         TextField("Asignaturas (separadas por comas)", text: $subjects, axis: .vertical).lineLimit(2...4)
                         Text("Añade al menos una asignatura y su nivel si tu sistema lo requiere.").font(.caption).foregroundStyle(.secondary)
                     }
-                    Section { Button { Task { await submit() } } label: { HStack { Spacer(); if busy { ProgressView() }; Text("Ver mis recomendaciones").bold(); Spacer() } }.disabled(busy) }
+                    Section { Button { Task { await submit() } } label: { HStack { if busy { ProgressView().tint(.white) }; Text("Ver mis recomendaciones"); Spacer(); Image(systemName: "arrow.up.right") } }.buttonStyle(RobinPrimaryButtonStyle(dark: true)).disabled(busy) }
                 }
                 if let message { Section { Text(message).foregroundStyle(.red) } }
-            } } else if let message { ContentUnavailableView { Label("No pudimos cargar el test", systemImage: "wifi.exclamationmark") } description: { Text(message) } actions: { Button("Reintentar") { self.message = nil; Task { await loadConfig() } } } }
+            }.scrollContentBackground(.hidden).background(Color.robinCream) } else if let message { ContentUnavailableView { Label("No pudimos cargar el test", systemImage: "wifi.exclamationmark") } description: { Text(message) } actions: { Button("Reintentar") { self.message = nil; Task { await loadConfig() } } } }
             else { ProgressView("Cargando cuestionario…").task { await loadConfig() } }
         }.navigationTitle("Nueva recomendación").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .topBarLeading) { Button("Cerrar") { Task { await onComplete(); dismiss() } } } } }
     }

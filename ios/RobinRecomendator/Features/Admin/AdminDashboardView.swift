@@ -42,6 +42,20 @@ struct AdminDashboardView: View {
                 } else {
                     List {
                         Section {
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    FlightEyebrow(text: "Torre de control", color: .robinAmber)
+                                    Text("TODOS LOS\nVUELOS ROBIN")
+                                        .font(.system(size: 27, weight: .black, design: .rounded).width(.condensed))
+                                        .foregroundStyle(.white)
+                                    Text("Personas, intentos y destinos en un mismo lugar.")
+                                        .font(.caption).foregroundStyle(.white.opacity(0.75))
+                                }
+                                Spacer(minLength: 0)
+                                Image("RobinPlane").resizable().scaledToFit().frame(width: 130, height: 100)
+                            }.padding(.vertical, 10)
+                        }.listRowBackground(Color.robinNight)
+                        Section {
                             HStack(spacing: 24) {
                                 metric(students.count, "Usuarios")
                                 metric(students.reduce(0) { $0 + $1.session_count }, "Intentos")
@@ -175,19 +189,4 @@ private struct AdminAttemptDetailView: View {
 private func displayDate(_ raw: String?) -> String {
     guard let raw, let date = ISO8601DateFormatter().date(from: raw) else { return raw ?? "—" }
     return date.formatted(date: .abbreviated, time: .shortened)
-}
-
-private extension JSONValue {
-    var objectValue: [String: JSONValue]? { if case .object(let value) = self { return value }; return nil }
-    var arrayValue: [JSONValue]? { if case .array(let value) = self { return value }; return nil }
-    var displayText: String {
-        switch self {
-        case .string(let value): return value
-        case .number(let value): return value.formatted()
-        case .bool(let value): return value ? "Sí" : "No"
-        case .array(let values): return values.map(\.displayText).joined(separator: ", ")
-        case .object: return "—"
-        case .null: return "—"
-        }
-    }
 }

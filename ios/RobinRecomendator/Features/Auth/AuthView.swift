@@ -2,24 +2,81 @@ import SwiftUI
 
 struct AuthView: View {
     @EnvironmentObject private var auth: AuthSessionStore
-    @State private var email = ""; @State private var password = ""; @State private var isSignup = false; @State private var busy = false; @State private var message: String?
+    @State private var email = ""
+    @State private var password = ""
+    @State private var isSignup = false
+    @State private var busy = false
+    @State private var message: String?
+
     var body: some View {
-        NavigationStack { ZStack { Color.robinCream.ignoresSafeArea(); VStack(spacing: 22) {
-            Image("RobinPlane").resizable().scaledToFit().frame(height: 118).padding(.top, 35)
-            VStack(spacing: 5) { Text("RobinRecomendator").font(.largeTitle.bold()).foregroundStyle(Color.robinNavy); Text("Una ruta propia hacia tu futuro").foregroundStyle(.secondary) }
-            VStack(spacing: 14) {
-                TextField("Correo electrónico", text: $email).textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).textFieldStyle(.roundedBorder)
-                SecureField("Contraseña", text: $password).textContentType(isSignup ? .newPassword : .password).textFieldStyle(.roundedBorder)
-                Button { Task { await submit() } } label: { HStack { if busy { ProgressView().tint(.white) }; Text(isSignup ? "Crear cuenta" : "Entrar").bold() }.frame(maxWidth: .infinity).padding().background(Color.robinNavy).foregroundStyle(.white).clipShape(RoundedRectangle(cornerRadius: 14)) }.disabled(busy)
-                Button(isSignup ? "Ya tengo una cuenta" : "Crear cuenta") { isSignup.toggle(); message = nil }.foregroundStyle(Color.robinNavy)
-                if !isSignup { Button("He olvidado mi contraseña") { Task { await recover() } }.font(.footnote) }
-            }.padding(.horizontal, 26)
-            if let message { Text(message).font(.footnote).multilineTextAlignment(.center).foregroundStyle(Color.robinNavy).padding(.horizontal) }
-            Spacer(); Text("Tu perfil y tus opiniones son privados. Las recomendaciones comunitarias usan solo estadísticas agregadas.").font(.caption).multilineTextAlignment(.center).foregroundStyle(.secondary).padding(.horizontal, 28).padding(.bottom, 22)
-        } } }
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 0) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        FlightEyebrow(text: "Robin · Boarding pass", color: .robinAmber)
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("TU FUTURO\nDESPEGA AQUÍ")
+                                    .font(.system(size: 38, weight: .black, design: .rounded).width(.condensed))
+                                    .foregroundStyle(.white)
+                                Text("Una ruta propia hacia la carrera que va contigo.")
+                                    .font(.subheadline).foregroundStyle(.white.opacity(0.78))
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        Image("RobinPlane").resizable().scaledToFit().frame(height: 165).frame(maxWidth: .infinity)
+                        FlightRouteLine()
+                    }
+                    .padding(24)
+                    .background(RoundedRectangle(cornerRadius: 26).fill(
+                        LinearGradient(colors: [.robinNight, .robinNavy], startPoint: .top, endPoint: .bottom)))
+
+                    VStack(alignment: .leading, spacing: 16) {
+                        FlightEyebrow(text: isSignup ? "Tu primer vuelo" : "Bienvenido de nuevo")
+                        Text(isSignup ? "Crea tu cuenta" : "Entra a bordo")
+                            .font(.system(size: 28, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("CORREO ELECTRÓNICO").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1)
+                            TextField("tu@correo.com", text: $email)
+                                .textContentType(.emailAddress).keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .textFieldStyle(.roundedBorder)
+                        }
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("CONTRASEÑA").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1)
+                            SecureField("Tu contraseña", text: $password)
+                                .textContentType(isSignup ? .newPassword : .password).textFieldStyle(.roundedBorder)
+                        }
+                        Button { Task { await submit() } } label: {
+                            HStack { if busy { ProgressView().tint(.robinNight) }; Text(isSignup ? "Crear cuenta" : "Entrar"); Spacer(); Image(systemName: "arrow.right") }
+                        }.buttonStyle(RobinPrimaryButtonStyle()).disabled(busy || email.isEmpty || password.isEmpty)
+                        Button(isSignup ? "Ya tengo una cuenta" : "Crear una cuenta nueva") { isSignup.toggle(); message = nil }
+                            .font(.subheadline.bold()).foregroundStyle(Color.robinNavy)
+                        if !isSignup { Button("He olvidado mi contraseña") { Task { await recover() } }.font(.footnote).foregroundStyle(Color.robinMuted) }
+                        if let message { Text(message).font(.footnote).foregroundStyle(Color.robinNavy) }
+                    }
+                    .padding(22).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.robinPaper).clipShape(RoundedRectangle(cornerRadius: 22))
+                    .padding(.top, 16)
+                    Text("Tus respuestas y opiniones permanecen en tu perfil. Las señales comunitarias son agregadas.")
+                        .font(.caption).multilineTextAlignment(.center).foregroundStyle(Color.robinMuted)
+                        .padding(.top, 22).padding(.horizontal, 20)
+                }.padding(18)
+            }.background(Color.robinCream.ignoresSafeArea())
+        }
     }
-    private func submit() async { busy = true; defer { busy = false }; do { if isSignup { try await auth.signUp(email: email, password: password); message = auth.errorMessage } else { try await auth.signIn(email: email, password: password) } } catch { message = error.localizedDescription } }
-    private func recover() async { do { try await auth.sendPasswordReset(email: email); message = "Si el correo está registrado, recibirás un enlace para recuperar tu cuenta." } catch { message = error.localizedDescription } }
+
+    private func submit() async {
+        busy = true; defer { busy = false }
+        do {
+            if isSignup { try await auth.signUp(email: email, password: password); message = auth.errorMessage }
+            else { try await auth.signIn(email: email, password: password) }
+        } catch { message = error.localizedDescription }
+    }
+    private func recover() async {
+        do { try await auth.sendPasswordReset(email: email); message = "Si el correo está registrado, recibirás un enlace para recuperar tu cuenta." }
+        catch { message = error.localizedDescription }
+    }
 }
 struct AuthCallbackView: View { var body: some View { ContentUnavailableView("Enlace recibido", systemImage: "envelope.badge", description: Text("Vuelve a Rbmt para continuar.")) } }
 struct PasswordResetView: View {

@@ -4,7 +4,7 @@ struct ProfileView: View {
     @EnvironmentObject private var auth: AuthSessionStore
     @State private var showDelete = false; @State private var message: String?
     var body: some View { NavigationStack { Form {
-        Section { Label(auth.session?.email ?? "Cuenta", systemImage: "person.crop.circle").font(.headline); Text("Tu historial y tus comentarios solo están disponibles en esta cuenta.").font(.caption).foregroundStyle(.secondary) }
+        Section { HStack(spacing: 15) { Image("RobinPlane").resizable().scaledToFit().frame(width: 90, height: 65); VStack(alignment: .leading, spacing: 4) { FlightEyebrow(text: "Tu pasaporte Robin"); Text("Tu perfil").font(.system(size: 25, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy) } }; Label(auth.session?.email ?? "Cuenta", systemImage: "person.crop.circle").font(.headline); Text("Tu historial y tus comentarios solo están disponibles en esta cuenta.").font(.caption).foregroundStyle(.secondary) }
         Section("Privacidad") { NavigationLink("Datos y recomendaciones") { AccountPrivacyView() }; NavigationLink("Importar historial de Robin") { LegacyImportView() } }
         Section { Button("Cerrar sesión", role: .destructive) { auth.signOut() }; Button("Eliminar mi cuenta", role: .destructive) { showDelete = true } }
         if let message { Text(message).font(.caption) }
