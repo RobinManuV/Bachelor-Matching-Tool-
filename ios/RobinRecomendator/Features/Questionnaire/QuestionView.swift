@@ -8,16 +8,22 @@ struct QuestionView: View {
         VStack(alignment: .leading, spacing: 12) {
             switch question.type {
             case "single":
-                ForEach(question.options ?? [], id: \.value) { option in
-                    choice(option.label, selected: (value as? String ?? "") == option.value) { value = option.value }
+                let options = question.options ?? []
+                LazyVGrid(columns: columns(for: options.count), spacing: 8) {
+                    ForEach(options, id: \.value) { option in
+                        choice(option.label, selected: (value as? String ?? "") == option.value, compact: options.count > 4) { value = option.value }
+                    }
                 }
             case "multi":
-                ForEach(question.options ?? [], id: \.value) { option in
-                    choice(option.label, selected: (value as? [String] ?? []).contains(option.value)) {
-                        var selected = value as? [String] ?? []
-                        if selected.contains(option.value) { selected.removeAll { $0 == option.value } }
-                        else if question.max == nil || selected.count < Int(question.max!) { selected.append(option.value) }
-                        value = selected
+                let options = question.options ?? []
+                LazyVGrid(columns: columns(for: options.count), spacing: 8) {
+                    ForEach(options, id: \.value) { option in
+                        choice(option.label, selected: (value as? [String] ?? []).contains(option.value), compact: options.count > 4) {
+                            var selected = value as? [String] ?? []
+                            if selected.contains(option.value) { selected.removeAll { $0 == option.value } }
+                            else if question.max == nil || selected.count < Int(question.max!) { selected.append(option.value) }
+                            value = selected
+                        }
                     }
                 }
             case "slider":
@@ -37,15 +43,19 @@ struct QuestionView: View {
         }
     }
 
-    private func choice(_ label: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func columns(for count: Int) -> [GridItem] {
+        count > 4 ? [GridItem(.flexible()), GridItem(.flexible())] : [GridItem(.flexible())]
+    }
+
+    private func choice(_ label: String, selected: Bool, compact: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 12) {
+            HStack(spacing: compact ? 7 : 12) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .font(.title3).foregroundStyle(selected ? Color.robinAmber : Color.robinMuted)
-                Text(label).font(.system(size: 16, weight: selected ? .bold : .medium, design: .rounded))
+                    .font(compact ? .body : .title3).foregroundStyle(selected ? Color.robinAmber : Color.robinMuted)
+                Text(label).font(.system(size: compact ? 13 : 16, weight: selected ? .bold : .medium, design: .rounded))
                     .multilineTextAlignment(.leading).foregroundStyle(Color.robinNavy)
                 Spacer(minLength: 0)
-            }.padding(15).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(compact ? 10 : 15).frame(maxWidth: .infinity, minHeight: compact ? 53 : 58, alignment: .leading)
                 .background(selected ? Color.robinAmber.opacity(0.16) : Color.robinPaper, in: RoundedRectangle(cornerRadius: 15))
                 .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(selected ? Color.robinAmber : Color.robinNavy.opacity(0.1), lineWidth: selected ? 2 : 1))
         }.buttonStyle(.plain)

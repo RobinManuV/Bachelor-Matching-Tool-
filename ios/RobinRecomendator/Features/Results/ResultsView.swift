@@ -71,7 +71,7 @@ struct CareerDetailView: View {
                     TextField("Cuéntanos qué te gusta o qué cambiarías…", text: $comment, axis: .vertical).lineLimit(3...6)
                         .onChange(of: comment) { _, value in if value.count > 500 { comment = String(value.prefix(500)) } }
                         .padding(14).background(.white, in: RoundedRectangle(cornerRadius: 15))
-                    Button { Task { await submit("approved") } } label: { Label("Me interesa", systemImage: "hand.thumbsup.fill").frame(maxWidth: .infinity) }.buttonStyle(RobinPrimaryButtonStyle()).disabled(saving)
+                    Button { Task { await submit("approved") } } label: { RobinActionLabel(title: "Me interesa", icon: "hand.thumbsup.fill", busy: saving) }.buttonStyle(RobinPrimaryButtonStyle()).disabled(saving)
                     Button { Task { await submit("rejected") } } label: { Label("No es para mí", systemImage: "hand.thumbsdown.fill").frame(maxWidth: .infinity).padding(15) }
                         .foregroundStyle(Color.robinNavy).background(.white, in: RoundedRectangle(cornerRadius: 15)).disabled(saving)
                     if saving { ProgressView("Guardando tu opinión…") }

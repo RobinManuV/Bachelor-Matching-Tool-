@@ -33,12 +33,29 @@ struct RobinPrimaryButtonStyle: ButtonStyle {
     var dark = false
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.font(.system(size: 16, weight: .bold, design: .rounded))
-            .frame(maxWidth: .infinity).padding(.vertical, 16)
+            .frame(maxWidth: .infinity, minHeight: 54)
             .foregroundStyle(dark ? Color.white : Color.robinNight)
             .background(dark ? Color.robinNavy : Color.robinAmber)
             .clipShape(RoundedRectangle(cornerRadius: 16))
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+struct RobinActionLabel: View {
+    let title: String
+    var icon = "arrow.right"
+    var busy = false
+
+    var body: some View {
+        ZStack {
+            Text(title).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+            HStack {
+                if busy { ProgressView().tint(.robinNight) }
+                Spacer()
+                Image(systemName: icon)
+            }
+        }.padding(.horizontal, 18).frame(height: 54)
     }
 }
 

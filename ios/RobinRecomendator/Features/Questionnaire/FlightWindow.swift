@@ -3,6 +3,7 @@ import SwiftUI
 struct FlightWindow: View {
     let questionID: String
     let progress: Double
+    var sceneHeight: CGFloat = 210
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drifting = false
 
@@ -37,13 +38,13 @@ struct FlightWindow: View {
                 cloud(width: 100).offset(x: drifting ? 165 : -160, y: -65)
                 cloud(width: 140).opacity(0.8).offset(x: drifting ? 170 : -190, y: 72)
                 Image(imageName).resizable().scaledToFit()
-                    .frame(maxWidth: 270, maxHeight: 185)
+                    .frame(maxWidth: 270, maxHeight: sceneHeight * 0.88)
                     .offset(x: drifting ? 7 : -7, y: drifting ? -3 : 4)
                     .rotationEffect(.degrees(pose == "bank" ? -5 : 0))
                     .id(imageName)
                     .transition(.asymmetric(insertion: .opacity.combined(with: .scale(scale: 0.82)), removal: .opacity.combined(with: .scale(scale: 0.9))))
             }
-            .frame(height: 210).frame(maxWidth: .infinity)
+            .frame(height: sceneHeight).frame(maxWidth: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: 64))
             .overlay(RoundedRectangle(cornerRadius: 64).strokeBorder(Color.robinNight.opacity(0.9), lineWidth: 7))
             .accessibilityLabel("Robin vuela a tu lado en su avioneta")
@@ -67,6 +68,7 @@ struct FlightWindow: View {
                 Capsule().fill(Color.robinNavy.opacity(0.2)).frame(height: 3).padding(.horizontal, 17)
                 Capsule().fill(Color.robinAmber).frame(width: usable * progress, height: 3).offset(x: 17)
                 Image("RobinPlaneMini").resizable().scaledToFit().frame(width: 34, height: 24)
+                    .scaleEffect(x: -1, y: 1)
                     .offset(x: usable * progress)
                     .animation(reduceMotion ? nil : .spring(response: 0.65, dampingFraction: 0.75), value: progress)
             }.frame(maxHeight: .infinity)

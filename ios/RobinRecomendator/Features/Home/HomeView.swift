@@ -75,7 +75,7 @@ struct HomeView: View {
             }.font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(0.8)
                 .foregroundStyle(.white.opacity(0.77)).padding(.vertical, 14)
             Button { showQuiz = true } label: {
-                HStack { Text("Empezar mi viaje"); Spacer(); Image(systemName: "arrow.up.right") }
+                RobinActionLabel(title: "Empezar mi viaje", icon: "arrow.up.right")
             }.buttonStyle(RobinPrimaryButtonStyle())
         }
         .padding(20)

@@ -35,20 +35,18 @@ struct QuestionnaireView: View {
             Group {
                 if let result { ResultsView(result: result, onFeedback: saveFeedback) }
                 else if let config {
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            VStack(spacing: 22) {
-                                FlightWindow(questionID: currentQuestionID, progress: progress)
-                                    .padding(.top, 12)
+                    GeometryReader { geometry in
+                        VStack(spacing: 10) {
+                            FlightWindow(questionID: currentQuestionID, progress: progress, sceneHeight: min(145, max(100, geometry.size.height * 0.18)))
+                            Group {
                                 if step < 0 { areaStep(config) }
                                 else if step < questions.count { questionStep(questions[step]) }
                                 else { subjectStep(config) }
-                                if let message { Text(message).font(.subheadline).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading) }
-                                controls
-                            }.padding(.horizontal, 18).padding(.bottom, 35).id("flightTop")
-                        }
-                        .background(Color.robinCream)
-                        .onChange(of: step) { _, _ in withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) { proxy.scrollTo("flightTop", anchor: .top) } }
+                            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                            if let message { Text(message).font(.footnote).foregroundStyle(.red).frame(maxWidth: .infinity, alignment: .leading) }
+                            controls
+                        }.padding(.horizontal, 16).padding(.top, 5).padding(.bottom, 8)
+                            .background(Color.robinCream)
                     }
                 } else if let message {
                     ContentUnavailableView { Label("No pudimos cargar el test", systemImage: "wifi.exclamationmark") }
@@ -74,42 +72,56 @@ struct QuestionnaireView: View {
     }
 
     private func areaStep(_ config: RecommenderConfig) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
             FlightEyebrow(text: "Embarque · Elige tus destinos")
-            Text("¿Qué áreas te interesan?").font(.system(size: 29, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy)
-            Text("Elige una o varias. Robin trazará una ruta de preguntas para ti.").foregroundStyle(Color.robinMuted)
-            ForEach(config.areaLabels.keys.sorted(), id: \.self) { key in
-                let selected = areas.contains(key)
-                Button {
-                    if selected { areas.remove(key) } else { areas.insert(key) }
-                } label: {
-                    HStack(spacing: 12) {
-                        Image(systemName: selected ? "checkmark.circle.fill" : "circle").foregroundStyle(selected ? Color.robinAmber : Color.robinMuted)
-                        Text(config.areaLabels[key] ?? key.capitalized).foregroundStyle(Color.robinNavy).fontWeight(.semibold)
-                        Spacer()
-                    }.padding(16).background(selected ? Color.robinAmber.opacity(0.17) : Color.robinPaper, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(selected ? Color.robinAmber : Color.robinNavy.opacity(0.1), lineWidth: selected ? 2 : 1))
-                }.buttonStyle(.plain)
+            Text("¿Qué áreas te interesan?").font(.system(size: 25, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy)
+            Text("Elige una o varias para trazar tu ruta.").font(.subheadline).foregroundStyle(Color.robinMuted)
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(config.areaLabels.keys.sorted(), id: \.self) { key in
+                        let selected = areas.contains(key)
+                        Button {
+                            if selected { areas.remove(key) } else { areas.insert(key) }
+                        } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(selected ? Color.robinAmber : Color.robinMuted)
+                                Text(config.areaLabels[key] ?? key.capitalized).foregroundStyle(Color.robinNavy)
+                                    .font(.system(size: 13, weight: .semibold, design: .rounded)).lineLimit(3)
+                                Spacer(minLength: 0)
+                            }.frame(maxWidth: .infinity, minHeight: 54, alignment: .leading).padding(.horizontal, 10)
+                                .background(selected ? Color.robinAmber.opacity(0.17) : Color.robinPaper, in: RoundedRectangle(cornerRadius: 13))
+                                .overlay(RoundedRectangle(cornerRadius: 13).strokeBorder(selected ? Color.robinAmber : Color.robinNavy.opacity(0.1), lineWidth: selected ? 2 : 1))
+                        }.buttonStyle(.plain)
+                    }
+                }
             }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(15).background(.white, in: RoundedRectangle(cornerRadius: 20))
     }
 
     private func questionStep(_ item: FlightQuestion) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            FlightEyebrow(text: "\(item.block) · Pregunta \(step + 1) de \(questions.count)")
-            Text(item.question.q).font(.system(size: 27, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy).fixedSize(horizontal: false, vertical: true)
-            Text(hint(for: item.question)).font(.subheadline).foregroundStyle(Color.robinMuted)
-            QuestionView(question: item.question, value: valueBinding(item.question))
-        }.frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20).background(Color.white, in: RoundedRectangle(cornerRadius: 24))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                FlightEyebrow(text: item.block)
+                Spacer()
+                Text("\(step + 1)/\(questions.count)").font(.system(size: 11, weight: .bold, design: .monospaced)).foregroundStyle(Color.robinMuted)
+            }
+            Text(item.question.q).font(.system(size: 23, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy).fixedSize(horizontal: false, vertical: true)
+            Text(hint(for: item.question)).font(.caption).foregroundStyle(Color.robinMuted)
+            ScrollView { QuestionView(question: item.question, value: valueBinding(item.question)) }
+                .scrollIndicators(.hidden)
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(15).background(Color.white, in: RoundedRectangle(cornerRadius: 20))
             .id(item.id)
     }
 
     private func subjectStep(_ config: RecommenderConfig) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 10) {
             FlightEyebrow(text: "Última escala · Asignaturas")
-            Text("Antes de aterrizar").font(.system(size: 29, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy)
-            Text("Cuéntanos qué asignaturas cursas este año.").foregroundStyle(Color.robinMuted)
+            Text("Antes de aterrizar").font(.system(size: 25, weight: .black, design: .rounded)).foregroundStyle(Color.robinNavy)
+            Text("¿Qué asignaturas cursas este año?").font(.subheadline).foregroundStyle(Color.robinMuted)
+            ScrollView { VStack(alignment: .leading, spacing: 12) {
             Picker("Sistema académico", selection: $system) {
                 Text("Elige tu sistema").tag("")
                 ForEach(config.academicSystems ?? []) { Text($0.label).tag($0.value) }
@@ -120,10 +132,11 @@ struct QuestionnaireView: View {
                     ForEach(levels) { Text($0.label).tag($0.value) }
                 }.tint(.robinNavy)
             }
-            TextField("Asignaturas separadas por comas", text: $subjects, axis: .vertical).lineLimit(3...5)
+            TextField("Asignaturas separadas por comas", text: $subjects, axis: .vertical).lineLimit(2...4)
                 .padding(14).background(Color.robinPaper, in: RoundedRectangle(cornerRadius: 15))
-        }.frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20).background(.white, in: RoundedRectangle(cornerRadius: 24))
+            } }
+        }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(15).background(.white, in: RoundedRectangle(cornerRadius: 20))
     }
 
     private var controls: some View {
@@ -137,7 +150,7 @@ struct QuestionnaireView: View {
                 if step >= questions.count { Task { await submit() } }
                 else { advance() }
             } label: {
-                HStack { if busy { ProgressView().tint(.robinNight) }; Text(step < 0 ? "Despegar" : step >= questions.count ? "Ver recomendaciones" : "Continuar"); Spacer(); Image(systemName: "arrow.right") }
+                RobinActionLabel(title: step < 0 ? "Despegar" : step >= questions.count ? "Ver recomendaciones" : "Continuar", busy: busy)
             }.buttonStyle(RobinPrimaryButtonStyle()).disabled(busy)
         }
     }

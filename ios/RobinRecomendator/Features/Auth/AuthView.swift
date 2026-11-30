@@ -54,7 +54,7 @@ struct AuthView: View {
                                 .textContentType(isSignup ? .newPassword : .password).textFieldStyle(.roundedBorder)
                         }
                         Button { Task { await submit() } } label: {
-                            HStack { if busy { ProgressView().tint(.robinNight) }; Text(isSignup ? "Crear cuenta" : "Entrar"); Spacer(); Image(systemName: "arrow.right") }
+                            RobinActionLabel(title: isSignup ? "Crear cuenta" : "Entrar", busy: busy)
                         }.buttonStyle(RobinPrimaryButtonStyle()).disabled(busy || email.isEmpty || password.isEmpty)
                         Button(isSignup ? "Ya tengo una cuenta" : "Crear una cuenta nueva") { isSignup.toggle(); message = nil }
                             .font(.subheadline.bold()).foregroundStyle(Color.robinNavy)
