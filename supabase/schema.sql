@@ -30,8 +30,9 @@ create table if not exists public.matching_sessions (
     check (jsonb_typeof(questionnaire) = 'object'),
 
   recommendation_source text not null
-    check (recommendation_source in ('ai', 'fallback')),
+    check (recommendation_source in ('ai', 'fallback', 'demo')),
   recommendation_model text,
+  is_demo boolean not null default false,
   recommendations jsonb not null
     check (jsonb_typeof(recommendations) = 'array')
 );
@@ -45,6 +46,18 @@ create table if not exists public.schools (
   status text not null default 'approved' check (status in ('approved', 'disabled'))
 );
 
+create table if not exists public.school_classes (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  school_id uuid not null references public.schools(id) on delete cascade,
+  name text not null check (char_length(name) between 2 and 120),
+  academic_year text not null check (char_length(academic_year) between 4 and 20),
+  total_students integer not null check (total_students between 1 and 1000),
+  access_code text not null unique,
+  unique (school_id, name, academic_year),
+  unique (id, school_id)
+);
+
 create table if not exists public.recommendation_feedback (
   id uuid primary key default gen_random_uuid(),
   created_at timestamptz not null default now(),
@@ -56,6 +69,25 @@ create table if not exists public.recommendation_feedback (
 
 alter table public.matching_sessions
   add column if not exists school_id uuid references public.schools(id) on delete set null;
+
+alter table public.matching_sessions
+  add column if not exists class_id uuid;
+
+alter table public.matching_sessions
+  add column if not exists is_demo boolean not null default false;
+
+alter table public.matching_sessions
+  drop constraint if exists matching_sessions_recommendation_source_check;
+alter table public.matching_sessions
+  add constraint matching_sessions_recommendation_source_check
+  check (recommendation_source in ('ai', 'fallback', 'demo'));
+
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'matching_sessions_class_school_fkey') then
+    alter table public.matching_sessions add constraint matching_sessions_class_school_fkey
+      foreign key (class_id, school_id) references public.school_classes(id, school_id);
+  end if;
+end $$;
 
 create table if not exists public.school_applications (
   id uuid primary key default gen_random_uuid(),
@@ -95,6 +127,10 @@ create index if not exists matching_sessions_selected_area_idx
   on public.matching_sessions (selected_area);
 create index if not exists matching_sessions_school_id_idx
   on public.matching_sessions (school_id, created_at desc);
+create index if not exists matching_sessions_class_id_idx
+  on public.matching_sessions (class_id, created_at desc);
+create index if not exists school_classes_school_id_idx
+  on public.school_classes (school_id, created_at desc);
 create index if not exists recommendation_feedback_program_idx
   on public.recommendation_feedback (program_code, decision);
 create index if not exists recommendation_feedback_created_at_idx
@@ -103,6 +139,7 @@ create index if not exists recommendation_feedback_created_at_idx
 alter table public.matching_sessions enable row level security;
 alter table public.recommendation_feedback enable row level security;
 alter table public.schools enable row level security;
+alter table public.school_classes enable row level security;
 alter table public.school_applications enable row level security;
 alter table public.admin_profiles enable row level security;
 
@@ -112,11 +149,13 @@ alter table public.admin_profiles enable row level security;
 revoke all on table public.matching_sessions from anon, authenticated;
 revoke all on table public.recommendation_feedback from anon, authenticated;
 revoke all on table public.schools from anon, authenticated;
+revoke all on table public.school_classes from anon, authenticated;
 revoke all on table public.school_applications from anon, authenticated;
 revoke all on table public.admin_profiles from anon, authenticated;
 grant all on table public.matching_sessions to service_role;
 grant all on table public.recommendation_feedback to service_role;
 grant all on table public.schools to service_role;
+grant all on table public.school_classes to service_role;
 grant all on table public.school_applications to service_role;
 grant all on table public.admin_profiles to service_role;
 alter table public.matching_sessions

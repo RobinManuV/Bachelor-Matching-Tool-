@@ -4,6 +4,7 @@
 const appBaseUrl = new URL('.', document.currentScript?.src || location.href);
 const urlParams = new URLSearchParams(location.search);
 const isSchoolLink = Boolean(urlParams.get('school'));
+const isClassLink = isSchoolLink && Boolean(urlParams.get('class'));
 const isFramed = window.parent !== window;
 const isEmbed = urlParams.get('embed') === '1';
 if (isFramed) document.documentElement.classList.add('is-iframe');
@@ -84,6 +85,12 @@ const Q_VALORA = [
   { label: 'Ambiente internacional', value: 'internacional' }, { label: 'Innovación', value: 'innovacion' }, { label: 'Impacto social', value: 'impacto_social' },
   { label: 'Emprender / crear algo propio', value: 'emprender' }, { label: 'Equilibrio vida-estudios', value: 'equilibrio' },
 ];
+const CLASS_DECISION = { id: 'cl_decision', pose: 'front', type: 'single', q: '¿En qué punto estás al elegir qué estudiar?', options: [
+  { label: 'Lo tengo claro', value: 'clear' },
+  { label: 'Estoy comparando opciones', value: 'comparing' },
+  { label: 'Me interesan varias áreas y no sé priorizar', value: 'exploring' },
+  { label: 'No sé por dónde empezar', value: 'starting' },
+] };
 
 /* pose = la vista de la avioneta en esa pregunta (criterio en PLACE, más abajo) */
 const GENERAL = { key: 'general', code: 'GEN', name: 'Información general',
@@ -222,7 +229,9 @@ let S = fresh();
 let busy = false;
 
 function questionsOf(block) {
-  return block.questions.filter((q) => !q.when || q.when(S.answers)).map((q) => {
+  const questions = block.key === 'general' && isClassLink ? [CLASS_DECISION, ...block.questions] : block.questions;
+  return questions.filter((q) => (!q.when || q.when(S.answers))
+    && (!isSchoolLink || !['g_presupuesto', 'g_fuera', 'g_ciudad_tipo'].includes(q.id))).map((q) => {
     if (q.id !== 'g_nota') return q;
     const grade = academicSystem().grade;
     return { ...q, ...grade, left: String(grade.min ?? ''), right: String(grade.max ?? '') };
@@ -859,7 +868,7 @@ function next() {
   if (busy) return;
   if (!isSchoolLink && S.b === 1 && S.q < 0 && !S.noticeShown) { openNotice(); return; }   // el aviso de cabina no se salta en el recorrido público
   const bl = blocks(); const blk = bl[S.b];
-  if (blk.key === 'asignaturas' && S.q < 0 && !S.zoomShown) {
+  if (!isSchoolLink && blk.key === 'asignaturas' && S.q < 0 && !S.zoomShown) {
     S.zoomShown = true; busy = true;
     robinSays(zoomLine()).then(() => { busy = false; next(); });
     return;
@@ -927,6 +936,7 @@ async function requestMatches() {
       locale: uiLocale(),
       lead: S.ticket,
       school_code: new URLSearchParams(location.search).get('school') || '',
+      class_code: new URLSearchParams(location.search).get('class') || '',
       email: S.ticket.email,
       intereses: [S.area],
       answers,

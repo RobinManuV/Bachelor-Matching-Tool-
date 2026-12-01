@@ -7,7 +7,7 @@ const { chatCompletion } = require('../lib/anthropic-chat');
 const { analyzeOpenResponses, fallbackAnalysis, scoreCareerOpenText } = require('../lib/open-text-signals');
 const { normalizeLead, saveMatchSession } = require('../lib/match-storage');
 const { schoolPassword, schoolAccessCode, validateSchoolApplication, sessionForRole } = require('../lib/admin-access');
-const { normalizeFeedback, saveRecommendationFeedback } = require('../lib/recommendation-feedback');
+const { normalizeFeedback, saveRecommendationFeedback, loadFeedbackHistory } = require('../lib/recommendation-feedback');
 
 test('el catálogo y el motor copiados conservan los candidatos', () => {
   assert.equal(rec.CAREERS.length, 229);
@@ -65,6 +65,21 @@ test('Robin Airlines adapta su cuestionario reducido sin inventar respuestas', a
   assert.ok(!questions.includes('Ciudad y país donde resides actualmente'));
   assert.ok(!questions.includes('¿Te atrae más la investigación o la industria?'));
   assert.match(rec.fallbackRanking(rec.getCandidates(['ingenierias'], {}, 1), 'en')[0].reason, /matches your area of interest/);
+});
+
+test('la pregunta inicial de clase se guarda para orientación sin alterar el perfil de matching', async () => {
+  await loadData();
+  const payload = {
+    email: 'alumno@example.com', intereses: ['ciencias'], school_code: 'colegio-demo-2027', class_code: 'clase-demo-2027',
+    answers: { cl_decision: 'exploring', g_sistema: 'Bachillerato Internacional (IB)', g_nota: 5.5 },
+    academic_subjects: [{ name: 'Biología', level: 'hl' }],
+  };
+  const user = buildAirlinesUser(payload);
+  assert.equal(user.questionnaire.guidance_decision, 'exploring');
+  assert.equal(user.questionnaire.signals.cl_decision, undefined);
+  assert.ok(!rec.formatStudentProfile(user.questionnaire, user.intereses).includes('no sé priorizar'));
+  assert.throws(() => buildAirlinesUser({ ...payload, answers: { ...payload.answers, cl_decision: 'otro' } }), /Indica en qué punto/);
+  assert.equal(buildAirlinesUser({ ...payload, class_code: '' }).questionnaire.guidance_decision, undefined);
 });
 
 test('Robin Airlines conserva las escalas propias y las asignaturas de cada sistema', async () => {
@@ -316,6 +331,31 @@ test('la valoración del alumno se guarda una sola vez por sesión y carrera', a
     assert.equal(result.saved, true);
     assert.match(requests[1].url, /on_conflict=matching_session_id,program_code/);
     assert.equal(requests[1].options.headers.prefer, 'resolution=merge-duplicates,return=minimal');
+  } finally {
+    global.fetch = previousFetch;
+    if (previousUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previousUrl;
+    if (previousSecret === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = previousSecret;
+  }
+});
+
+test('los expedientes ficticios no reciben nuevas valoraciones ni entrenan el historial', async () => {
+  const previousUrl = process.env.SUPABASE_URL;
+  const previousSecret = process.env.SUPABASE_SECRET_KEY;
+  const previousFetch = global.fetch;
+  const requests = [];
+  process.env.SUPABASE_URL = 'https://proyecto.supabase.co';
+  process.env.SUPABASE_SECRET_KEY = 'sb_secret_prueba';
+  global.fetch = async (url) => {
+    requests.push(url);
+    return { ok: true, json: async () => url.includes('matching_sessions?')
+      ? [{ id: '11111111-1111-4111-8111-111111111111', is_demo: true, recommendations: [{ program_code: 'tud-aerospace-engineering' }] }]
+      : [] };
+  };
+  try {
+    await assert.rejects(saveRecommendationFeedback({ session_id: '11111111-1111-4111-8111-111111111111', program_code: 'tud-aerospace-engineering', decision: 'approved' }), /ejemplo/);
+    await loadFeedbackHistory('ingenierias');
+    assert.equal(requests.length, 2);
+    assert.equal(new URL(requests[1]).searchParams.get('matching_sessions.is_demo'), 'eq.false');
   } finally {
     global.fetch = previousFetch;
     if (previousUrl === undefined) delete process.env.SUPABASE_URL; else process.env.SUPABASE_URL = previousUrl;

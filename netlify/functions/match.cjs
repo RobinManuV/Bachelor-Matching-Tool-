@@ -31,7 +31,7 @@ exports.handler = async (event) => {
     const user = buildAirlinesUser(payload);
     const history = await loadFeedbackHistory(user.intereses[0]);
     const suggestions = await generateSuggestions(user, validateFeedback(payload.feedback), history);
-    const storage = await saveMatchSession({ lead: payload.lead, user, suggestions, schoolCode: payload.school_code });
+    const storage = await saveMatchSession({ lead: payload.lead, user, suggestions, schoolCode: payload.school_code, classCode: payload.class_code });
     await syncRecommenderLead({ lead: payload.lead, sessionId: storage.id, area: user.intereses[0] });
     return json(200, { suggestions, storage });
   } catch (error) {

@@ -114,6 +114,7 @@ function buildUser(payload) {
 }
 
 const ACADEMIC_SYSTEM_MAP = Object.fromEntries(CURRICULA.map((system) => [system.answer, system.value]));
+const CLASS_DECISION_STAGES = new Set(['clear', 'comparing', 'exploring', 'starting']);
 
 function buildAirlinesUser(payload) {
   if (!payload || typeof payload !== 'object') throw new Error('Faltan respuestas');
@@ -126,6 +127,10 @@ function buildAirlinesUser(payload) {
   }
 
   const answers = payload.answers && typeof payload.answers === 'object' ? { ...payload.answers } : {};
+  const isClassSubmission = Boolean(payload.class_code);
+  if (isClassSubmission && (!payload.school_code || !CLASS_DECISION_STAGES.has(answers.cl_decision))) {
+    throw new Error('Indica en qué punto estás al elegir qué estudiar');
+  }
   const academicSystem = ACADEMIC_SYSTEM_MAP[answers.g_sistema];
   const curriculum = CURRICULA.find((system) => system.value === academicSystem);
   if (!curriculum) throw new Error('Selecciona un sistema educativo válido');
@@ -191,6 +196,7 @@ function buildAirlinesUser(payload) {
       version: 1,
       locale,
       blocks,
+      ...(isClassSubmission ? { guidance_decision: answers.cl_decision } : {}),
       signals: {
         nota_media: grade?.display || null,
         nota_media_escala: grade?.scale || null,
@@ -281,7 +287,7 @@ async function handler(req, res) {
       const history = payload.experience === 'robin-airlines' ? await loadFeedbackHistory(user.intereses[0]) : [];
       const suggestions = await generateSuggestions(user, validateFeedback(payload.feedback), history);
       const storage = payload.experience === 'robin-airlines'
-        ? await saveMatchSession({ lead: payload.lead, user, suggestions, schoolCode: payload.school_code })
+        ? await saveMatchSession({ lead: payload.lead, user, suggestions, schoolCode: payload.school_code, classCode: payload.class_code })
         : { saved: false, reason: 'legacy_experience' };
       if (payload.experience === 'robin-airlines') {
         await syncRecommenderLead({ lead: payload.lead, sessionId: storage.id, area: user.intereses[0] });

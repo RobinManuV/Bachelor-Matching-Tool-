@@ -7,8 +7,12 @@ const app = document.querySelector('#app');
 const toast = document.querySelector('#toast');
 const SESSION_KEY = 'robin_matching_admin_session';
 const areaNames = { ciencias: 'Ciencias', tecnologia_y_programacion: 'Tecnología', business: 'Business', ciencias_de_la_salud: 'Salud', ingenierias: 'Ingenierías', ciencias_sociales: 'Ciencias sociales', artes: 'Artes' };
+const decisionLabels = { clear: 'Lo tengo claro', comparing: 'Estoy comparando opciones', exploring: 'Me interesan varias áreas y no sé priorizar', starting: 'No sé por dónde empezar' };
 
-let state = { profile: null, sessions: [], applications: [], studentActivity: [], activitySelected: null, activityQuery: '', selected: null, view: 'students', query: '', session: null };
+let state = { profile: null, sessions: [], classes: [], schools: [], applications: [],
+  studentActivity: [], activitySelected: null, activityQuery: '', selected: null,
+  selectedClass: null, selectedClassSession: null, schoolFilter: '', classFilter: '',
+  view: 'students', query: '', session: null };
 let tourStep = 0;
 let tourDemoSelectedId = 'tutorial-demo-1';
 const tourCopy = {
@@ -109,6 +113,8 @@ const tr = (value) => window.RobinI18n?.t(value) || value;
 const initials = (first, last = '') => `${String(first || '').charAt(0)}${String(last || '').charAt(0)}`.toUpperCase();
 const formatDate = (value) => new Intl.DateTimeFormat(window.RobinI18n?.getLocale() || 'es', { day: '2-digit', month: 'short', year: 'numeric' }).format(new Date(value));
 const schoolOf = (profile) => Array.isArray(profile?.schools) ? profile.schools[0] : profile?.schools;
+const schoolNameFor = (id) => state.schools.find((school) => school.id === id)?.name || (id ? schoolOf(state.profile)?.name || 'Colegio' : 'Web / sin colegio');
+const classNameFor = (id) => state.classes.find((entry) => entry.id === id)?.name || 'Sin clase asignada';
 const tourActive = () => state.profile?.role === 'school' && !state.profile.onboarding_completed_at;
 
 function demoSessions() {
@@ -117,7 +123,7 @@ function demoSessions() {
   return demoProfiles.map((profile, index) => {
     const student = copy.students[index];
     return {
-      ...profile, is_demo: true, area_label: student.area, school,
+      ...profile, is_tour_demo: true, area_label: student.area, school,
       email: `${profile.first_name.toLowerCase()}.tutorial@example.invalid`, phone: '', created_at: new Date().toISOString(),
       academic_system: student.system, academic_subjects: student.subjects.map((name) => ({ name })),
       questionnaire: { blocks: [{ title: copy.block, items: student.answers.map(([q, a]) => ({ q, a })) }] },
@@ -189,6 +195,10 @@ function renderLogin(error = '') {
 
 async function loadProductionData() {
   const sessions = await api('sessions'); state.sessions = sessions.sessions || [];
+  const classes = await api('classes'); state.classes = classes.classes || [];
+  if (state.profile.role === 'robin') {
+    const schools = await api('schools'); state.schools = schools.schools || [];
+  }
   const linkedSession = new URLSearchParams(window.location.search).get('session');
   state.selected = state.sessions.find((entry) => entry.id === linkedSession)?.id || state.sessions[0]?.id || null;
   if (state.profile.role === 'robin') { const applications = await api('applications'); state.applications = applications.applications || []; }
@@ -199,7 +209,7 @@ function renderShell() {
   app.innerHTML = `<div class="shell">
     <aside class="sidebar"><div class="sidebar-brand"><img src="../assets/img/logo-robin.png" alt="Project Robin"><span>Matching de carreras</span></div>
       <div class="identity"><span class="avatar">${esc(initials(state.profile.full_name))}</span><div><strong>${esc(state.profile.full_name)}</strong><small>${robin ? 'Administración Robin' : esc(school?.name || 'Colegio')}</small></div></div>
-      <nav class="nav" aria-label="Panel"><button data-view="students">Alumnos</button>${robin ? `<button data-view="student-activity">Usuarios de la app</button><button data-view="applications">Solicitudes <span class="count">${state.applications.filter((x) => x.status === 'pending').length}</span></button>` : ''}</nav>
+      <nav class="nav" aria-label="Panel"><button data-view="students">Alumnos</button><button data-view="classes">Clases</button>${robin ? `<button data-view="student-activity">Usuarios de la app</button><button data-view="applications">Solicitudes <span class="count">${state.applications.filter((x) => x.status === 'pending').length}</span></button>` : ''}</nav>
       <div class="sidebar-foot"><img src="assets/robin-student.svg" alt=""><strong>Tu espacio Robin</strong><span>Matching de carreras</span><button data-logout type="button">Cerrar sesión</button></div>
     </aside>
     <header class="topbar"><span class="topbar-title">Panel de matching</span>
@@ -219,6 +229,7 @@ function renderView() {
   document.querySelectorAll('[data-view]').forEach((button) => button.classList.toggle('active', button.dataset.view === state.view));
   if (state.view === 'applications' && state.profile.role === 'robin') renderApplications();
   else if (state.view === 'student-activity' && state.profile.role === 'robin') loadStudentActivity();
+  else if (state.view === 'classes') renderClasses();
   else renderStudents();
 }
 
@@ -265,7 +276,13 @@ function activityAttemptHtml(session, number) {
 
 function filteredSessions() {
   const query = state.query.toLowerCase();
-  return state.sessions.filter((session) => !query || `${session.first_name} ${session.last_name} ${session.email} ${session.school}`.toLowerCase().includes(query));
+  return state.sessions.filter((session) => {
+    if (state.schoolFilter === 'web' && session.school_id) return false;
+    if (state.schoolFilter && state.schoolFilter !== 'web' && session.school_id !== state.schoolFilter) return false;
+    if (state.classFilter === 'none' && session.class_id) return false;
+    if (state.classFilter && state.classFilter !== 'none' && session.class_id !== state.classFilter) return false;
+    return !query || `${session.first_name} ${session.last_name} ${session.email} ${session.school}`.toLowerCase().includes(query);
+  });
 }
 
 function renderStudents() {
@@ -276,15 +293,144 @@ function renderStudents() {
   const selectedId = demos.length ? tourDemoSelectedId : state.selected;
   const selected = sessions.find((entry) => entry.id === selectedId);
   const demoLabels = demoCopy[window.RobinI18n?.getLocale()] || demoCopy.es;
+  const robin = state.profile.role === 'robin';
+  const classChoices = robin
+    ? state.classes.filter((entry) => entry.school_id === state.schoolFilter)
+    : state.classes;
+  const schoolPicker = robin ? `<label class="panel-filter">${esc(tr('Colegio'))}<select id="school-filter"><option value="">${esc(tr('Todos los colegios'))}</option><option value="web" ${state.schoolFilter === 'web' ? 'selected' : ''}>${esc(tr('Web / sin colegio'))}</option>${state.schools.map((entry) => `<option value="${esc(entry.id)}" ${state.schoolFilter === entry.id ? 'selected' : ''}>${esc(entry.name)}</option>`).join('')}</select></label>` : '';
+  const classPicker = (!robin || (state.schoolFilter && state.schoolFilter !== 'web')) ? `<label class="panel-filter">${esc(tr('Clase'))}<select id="class-filter"><option value="">${esc(tr('Todas las clases'))}</option><option value="none" ${state.classFilter === 'none' ? 'selected' : ''}>${esc(tr('Sin clase asignada'))}</option>${classChoices.map((entry) => `<option value="${esc(entry.id)}" ${state.classFilter === entry.id ? 'selected' : ''}>${esc(entry.name)} · ${esc(entry.academic_year)}</option>`).join('')}</select></label>` : '';
+  const passenger = (session) => `<button class="passenger ${session.is_demo || session.is_tour_demo ? 'demo' : ''} ${session.id === selectedId ? 'active' : ''}" data-session="${esc(session.id)}" ${session.is_tour_demo ? 'aria-disabled="true" tabindex="-1"' : ''}><span class="avatar">${esc(initials(session.first_name, session.last_name))}</span><span><strong>${esc(session.first_name)} ${esc(session.last_name)}</strong><small>${session.is_tour_demo ? esc(demoLabels.badge) : session.is_demo ? esc(tr('Datos ficticios')) : esc(robin ? `${schoolNameFor(session.school_id)} · ${classNameFor(session.class_id)}` : classNameFor(session.class_id))}</small></span><time>${session.is_tour_demo ? '' : esc(formatDate(session.created_at))}</time></button>`;
+  const passengerList = robin && !state.schoolFilter
+    ? [...new Set(realSessions.map((session) => session.school_id || 'web'))].map((id) => `<div class="school-group-head">${esc(schoolNameFor(id === 'web' ? null : id))}</div>${realSessions.filter((session) => (session.school_id || 'web') === id).map(passenger).join('')}`).join('')
+    : sessions.map(passenger).join('');
   const matchingUrl = school?.access_code ? new URL(`?school=${encodeURIComponent(school.access_code)}`, siteBaseUrl).href : '';
-  main.innerHTML = `<header class="page-head"><div><p>${state.profile.role === 'robin' ? 'Todos los vuelos' : esc(school?.name || 'Tu colegio')}</p><h1>Manifiesto de alumnos</h1></div><div class="page-tools"><label><span class="sr">Buscar alumno</span><input class="search" id="search" type="search" placeholder="Buscar nombre, correo o colegio" value="${esc(state.query)}"></label></div></header>
+  main.innerHTML = `<header class="page-head"><div><p>${robin ? 'Todos los vuelos' : esc(school?.name || 'Tu colegio')}</p><h1>Manifiesto de alumnos</h1></div><div class="page-tools"><label><span class="sr">Buscar alumno</span><input class="search" id="search" type="search" placeholder="Buscar nombre, correo o colegio" value="${esc(state.query)}"></label></div></header>
     <div class="content">${matchingUrl ? `<section class="share"><h3>Enlace para tus alumnos</h3><p>Las solicitudes completadas desde este enlace quedan asociadas únicamente a tu colegio.</p><div class="share-row"><input id="school-link" readonly value="${esc(matchingUrl)}"><button class="btn" id="copy-link" type="button">Copiar enlace</button></div></section>` : ''}
+    ${schoolPicker || classPicker ? `<div class="student-filters">${schoolPicker}${classPicker}</div>` : ''}
     <section class="manifest"><div class="passengers"><div class="manifest-head"><span>${realSessions.length} ${realSessions.length === 1 ? 'alumno' : 'alumnos'}</span><span>${demos.length ? esc(demoLabels.count) : 'Últimos primero'}</span></div>
-      <div id="passenger-list">${sessions.length ? sessions.map((session) => `<button class="passenger ${session.is_demo ? 'demo' : ''} ${session.id === selectedId ? 'active' : ''}" data-session="${esc(session.id)}" ${session.is_demo ? 'aria-disabled="true" tabindex="-1"' : ''}><span class="avatar">${esc(initials(session.first_name, session.last_name))}</span><span><strong>${esc(session.first_name)} ${esc(session.last_name)}</strong><small>${session.is_demo ? esc(demoLabels.badge) : esc(session.school)}</small></span><time>${session.is_demo ? '' : esc(formatDate(session.created_at))}</time></button>`).join('') : '<div class="empty">Todavía no hay alumnos asociados.</div>'}</div></div>
+      <div id="passenger-list">${sessions.length ? passengerList : '<div class="empty">Todavía no hay alumnos asociados.</div>'}</div></div>
       <article class="dossier" id="dossier">${selected ? dossierHtml(selected) : '<div class="empty">Selecciona un alumno para abrir su expediente.</div>'}</article></section></div>`;
   document.querySelector('#search').addEventListener('input', (event) => { state.query = event.target.value; renderStudents(); const search = document.querySelector('#search'); search.focus(); search.setSelectionRange(search.value.length, search.value.length); });
-  document.querySelector('#passenger-list').addEventListener('click', (event) => { const button = event.target.closest('[data-session]'); if (!button || button.classList.contains('demo')) return; state.selected = button.dataset.session; window.history.replaceState(null, '', `?session=${encodeURIComponent(state.selected)}`); renderStudents(); });
+  document.querySelector('#school-filter')?.addEventListener('change', (event) => { state.schoolFilter = event.target.value; state.classFilter = ''; renderStudents(); });
+  document.querySelector('#class-filter')?.addEventListener('change', (event) => { state.classFilter = event.target.value; renderStudents(); });
+  document.querySelector('#passenger-list').addEventListener('click', (event) => { const button = event.target.closest('[data-session]'); if (!button || button.hasAttribute('aria-disabled')) return; state.selected = button.dataset.session; window.history.replaceState(null, '', `?session=${encodeURIComponent(state.selected)}`); renderStudents(); });
   document.querySelector('#copy-link')?.addEventListener('click', async () => { await navigator.clipboard.writeText(matchingUrl); showToast('Enlace copiado.'); });
+}
+
+function uniqueStudents(sessions) {
+  const seen = new Set();
+  return sessions.filter((session) => {
+    const key = String(session.email || session.id).trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function classInsights(sessions) {
+  const areas = new Map(); const programs = new Map();
+  let approved = 0; let rated = 0;
+  const followup = []; const unrated = []; const needsGuidance = [];
+  sessions.forEach((session) => {
+    if (['exploring', 'starting'].includes(session.questionnaire?.guidance_decision)) needsGuidance.push(session);
+    areas.set(session.selected_area, (areas.get(session.selected_area) || 0) + 1);
+    const topThree = (session.recommendations || []).slice(0, 3);
+    const decisions = new Map((session.recommendation_feedback || []).map((item) => [item.program_code, item.decision]));
+    topThree.forEach((item) => {
+      const current = programs.get(item.program_code) || { name: item.career_name, count: 0 };
+      current.count++;
+      programs.set(item.program_code, current);
+      const decision = decisions.get(item.program_code);
+      if (decision) { rated++; if (decision === 'approved') approved++; }
+    });
+    if (topThree.length === 3 && topThree.every((item) => decisions.get(item.program_code) === 'rejected')) followup.push(session);
+    else if (!topThree.some((item) => decisions.has(item.program_code))) unrated.push(session);
+  });
+  return { areas, programs: [...programs.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)).slice(0, 3), approved, rated, followup, unrated, needsGuidance };
+}
+
+function classStudents(id) {
+  return uniqueStudents(state.sessions.filter((session) => session.class_id === id));
+}
+
+function renderClasses() {
+  const main = document.querySelector('#main');
+  const chosen = state.classes.find((entry) => entry.id === state.selectedClass);
+  if (chosen) { renderClassDetail(chosen); return; }
+  const robin = state.profile.role === 'robin';
+  const ownSchool = schoolOf(state.profile);
+  const groups = robin ? state.schools : [{ id: state.profile.school_id, name: ownSchool?.name || 'Tu colegio' }];
+  const groupHtml = groups.map((school) => {
+    const classes = state.classes.filter((entry) => entry.school_id === school.id);
+    const unassigned = uniqueStudents(state.sessions.filter((session) => session.school_id === school.id && !session.class_id)).length;
+    return `<section class="class-school-group"><div class="class-school-head"><h2>${esc(school.name)}</h2><span>${classes.length} ${esc(tr(classes.length === 1 ? 'clase' : 'clases'))}</span></div>
+      <div class="class-card-list">${classes.map((entry) => {
+        const completed = classStudents(entry.id).length;
+        return `<button type="button" class="class-card" data-open-class="${esc(entry.id)}"><span><strong>${esc(entry.name)}</strong><small>${esc(entry.academic_year)} · ${completed} ${esc(tr('han completado'))} / ${entry.total_students} ${esc(tr('alumnos'))}</small></span><b aria-hidden="true">→</b></button>`;
+      }).join('')}${unassigned ? `<button type="button" class="class-card unassigned" data-unassigned="${esc(school.id)}"><span><strong>${esc(tr('Sin clase asignada'))}</strong><small>${unassigned} ${esc(tr('alumnos de enlaces anteriores'))}</small></span><b aria-hidden="true">→</b></button>` : ''}${!classes.length && !unassigned ? `<p class="class-empty">${esc(tr('Todavía no hay resultados asociados a este colegio.'))}</p>` : ''}</div></section>`;
+  }).join('');
+  const webCount = robin ? uniqueStudents(state.sessions.filter((session) => !session.school_id)).length : 0;
+  main.innerHTML = `<header class="page-head"><div><p>${esc(robin ? tr('Colegios') : ownSchool?.name || tr('Tu colegio'))}</p><h1>${esc(tr(robin ? 'Resultados por colegio' : 'Tus clases'))}</h1></div>${robin ? '' : `<button type="button" class="btn" id="new-class">${esc(tr('Crear clase'))}</button>`}</header>
+    <div class="content">${robin ? `<p class="class-intro">${esc(tr('Cada colegio aparece por su cuenta verificada. Las respuestas de la web quedan separadas.'))}</p>` : `<p class="class-intro">${esc(tr('Crea un enlace por clase. El enlace general del colegio sigue disponible en Alumnos.'))}</p>
+      <form class="class-create" id="class-create" hidden><h2>${esc(tr('Nueva clase'))}</h2><div class="class-create-fields"><label>${esc(tr('Nombre de la clase'))}<input name="name" required minlength="2" maxlength="120" placeholder="${esc(tr('Ej. Orientación 2027 B'))}"></label><label>${esc(tr('Curso académico'))}<input name="academic_year" required minlength="4" maxlength="20" placeholder="2026–27"></label><label>${esc(tr('Alumnos totales'))}<input name="total_students" type="number" required min="1" max="1000" placeholder="25"></label></div><p>${esc(tr('Usaremos el total para calcular cuántos alumnos de esta clase han completado el test.'))}</p><div class="class-create-actions"><button class="btn" type="submit">${esc(tr('Crear y ver enlace'))}</button><button class="btn ghost" type="button" id="cancel-class">${esc(tr('Cancelar'))}</button></div><p class="form-error" id="class-create-error" hidden></p></form>`}
+      ${groupHtml || `<p class="class-empty">${esc(tr('Todavía no hay colegios asociados.'))}</p>`}${webCount ? `<section class="class-school-group"><div class="class-school-head"><h2>${esc(tr('Web / sin colegio'))}</h2></div><button type="button" class="class-card" data-web-results><span><strong>${webCount} ${esc(tr('alumnos'))}</strong><small>${esc(tr('Fuera de los enlaces escolares'))}</small></span><b aria-hidden="true">→</b></button></section>` : ''}</div>`;
+  main.querySelector('#new-class')?.addEventListener('click', () => { const form = main.querySelector('#class-create'); form.hidden = false; form.querySelector('[name=name]').focus(); });
+  main.querySelector('#cancel-class')?.addEventListener('click', () => { main.querySelector('#class-create').hidden = true; });
+  main.querySelector('#class-create')?.addEventListener('submit', async (event) => {
+    event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('[type=submit]'); button.disabled = true;
+    const values = new FormData(form);
+    try {
+      const result = await api('classes', { method: 'POST', body: { name: values.get('name'), academic_year: values.get('academic_year'), total_students: values.get('total_students') } });
+      state.classes.unshift(result.class); state.selectedClass = result.class.id; renderClasses();
+      showToast(tr('Clase creada. Ya puedes compartir su enlace.'));
+    } catch (error) { const field = form.querySelector('#class-create-error'); field.textContent = tr(error.message); field.hidden = false; button.disabled = false; }
+  });
+  main.querySelectorAll('[data-open-class]').forEach((button) => button.addEventListener('click', () => { state.selectedClass = button.dataset.openClass; state.selectedClassSession = null; renderClasses(); }));
+  main.querySelectorAll('[data-unassigned]').forEach((button) => button.addEventListener('click', () => { state.schoolFilter = robin ? button.dataset.unassigned : ''; state.classFilter = 'none'; state.view = 'students'; renderView(); }));
+  main.querySelector('[data-web-results]')?.addEventListener('click', () => { state.schoolFilter = 'web'; state.classFilter = ''; state.view = 'students'; renderView(); });
+}
+
+function renderClassDetail(entry) {
+  const main = document.querySelector('#main');
+  const sessions = classStudents(entry.id);
+  const insight = classInsights(sessions);
+  const school = state.profile.role === 'school' ? schoolOf(state.profile) : state.schools.find((item) => item.id === entry.school_id);
+  const matchingUrl = school?.access_code ? new URL(`?school=${encodeURIComponent(school.access_code)}&class=${encodeURIComponent(entry.access_code)}`, siteBaseUrl).href : '';
+  const percent = Math.round(sessions.length / entry.total_students * 100);
+  const areas = [...insight.areas.entries()].sort((a, b) => b[1] - a[1]);
+  const areaText = areas.length ? areas.map(([key, count]) => `<div class="class-stat-line"><span>${esc(tr(areaNames[key] || key))}</span><b>${count}</b></div>`).join('') : `<p class="class-empty">${esc(tr('Aún no hay respuestas de esta clase.'))}</p>`;
+  const programs = insight.programs.length ? insight.programs.map((item) => `<div class="class-stat-line"><span>${esc(item.name)}</span><b>${item.count}</b></div>`).join('') : `<p class="class-empty">${esc(tr('Aún no hay recomendaciones.'))}</p>`;
+  const selected = sessions.find((session) => session.id === state.selectedClassSession) || sessions[0];
+  state.selectedClassSession = selected?.id || null;
+  const roster = sessions.length ? sessions.map((session) => `<button type="button" class="passenger ${session.is_demo ? 'demo' : ''} ${session.id === selected.id ? 'active' : ''}" data-class-session="${esc(session.id)}"><span class="avatar">${esc(initials(session.first_name, session.last_name))}</span><span><strong>${esc(session.first_name)} ${esc(session.last_name)}</strong><small>${session.is_demo ? `${esc(tr('Datos ficticios'))} · ` : ''}${esc(tr(areaNames[session.selected_area] || session.selected_area))}</small></span></button>`).join('') : `<div class="empty">${esc(tr('Ningún alumno ha completado todavía el recomendador desde este enlace.'))}</div>`;
+  const followupList = insight.followup.length ? insight.followup.map((session) => `<button type="button" data-jump-session="${esc(session.id)}">${esc(session.first_name)} ${esc(session.last_name)}</button>`).join('') : `<span>${esc(tr('Ningún alumno ha rechazado las tres opciones.'))}</span>`;
+  const unratedList = insight.unrated.length ? insight.unrated.map((session) => `<button type="button" data-jump-session="${esc(session.id)}">${esc(session.first_name)} ${esc(session.last_name)}</button>`).join('') : `<span>${esc(tr('Todos los alumnos han valorado al menos una opción.'))}</span>`;
+  const guidanceList = insight.needsGuidance.length ? insight.needsGuidance.map((session) => `<button type="button" data-jump-session="${esc(session.id)}">${esc(session.first_name)} ${esc(session.last_name)}</button>`).join('') : `<span>${esc(tr('Ningún alumno ha indicado que necesite empezar o priorizar.'))}</span>`;
+  main.innerHTML = `<header class="page-head class-page-head"><div><button type="button" class="class-back" id="back-to-classes">← ${esc(tr('Todas las clases'))}</button><p>${esc(school?.name || 'Colegio')} · ${esc(entry.academic_year)}</p><h1>${esc(entry.name)}</h1></div></header>
+    <div class="content"><section class="share"><h3>${esc(tr('Enlace de esta clase'))}</h3><p>${esc(tr('Las respuestas completadas desde este enlace quedarán asociadas a esta clase.'))}</p><div class="share-row"><input id="class-link" readonly value="${esc(matchingUrl)}"><button type="button" class="btn" id="copy-class-link">${esc(tr('Copiar enlace'))}</button></div></section>
+      <div class="class-overview"><section class="class-participation"><h2>${esc(tr('Participación'))}</h2><div class="class-participation-count"><strong>${sessions.length}</strong><span>/ ${entry.total_students} ${esc(tr('alumnos'))}</span></div><div class="class-progress" role="img" aria-label="${sessions.length} de ${entry.total_students} ${esc(tr('alumnos'))}"><span style="width:${Math.min(100, percent)}%"></span></div><p>${percent}% ${esc(tr('han completado el test'))}${percent > 100 ? ` · ${esc(tr('Revisa el total de alumnos indicado.'))}` : ''}</p><small>${esc(tr('Se cuenta una respuesta por correo; si un alumno repite, se muestra la más reciente.'))}</small>${state.profile.role === 'school' ? `<button type="button" class="class-edit-toggle" id="edit-class-total">${esc(tr('Editar total'))}</button><form id="class-total-form" class="class-total-form" hidden><label>${esc(tr('Alumnos totales'))}<input name="total_students" type="number" min="1" max="1000" required value="${entry.total_students}"></label><button class="btn" type="submit">${esc(tr('Guardar'))}</button></form>` : ''}</section>
+      <section><h2>${esc(tr('Intereses de la clase'))}</h2>${areaText}</section><section><h2>${esc(tr('Recomendaciones más repetidas'))}</h2>${programs}</section><section><h2>${esc(tr('Valoraciones'))}</h2><div class="class-participation-count"><strong>${insight.approved}</strong><span>/ ${insight.rated} «${esc(tr('Sí'))}»</span></div><p>${esc(tr('Respuestas de los alumnos a sus tres opciones visibles.'))}</p></section></div>
+      <section class="class-followup"><h2>${esc(tr('Alumnos para seguimiento'))}</h2><div><div><strong>${insight.followup.length} ${esc(tr('rechazaron las tres recomendaciones'))}</strong><p>${followupList}</p></div><div><strong>${insight.unrated.length} ${esc(tr('sin valoración registrada'))}</strong><p>${unratedList}</p><small>${esc(tr('La ausencia de valoración no significa que las opciones no les interesen.'))}</small></div><div><strong>${insight.needsGuidance.length} ${esc(tr('necesitan explorar o priorizar opciones'))}</strong><p>${guidanceList}</p></div></div></section>
+      <div class="class-detail-heading"><h2>${esc(tr('Expedientes de la clase'))}</h2><span>${sessions.length} ${esc(tr('alumnos con resultado'))}</span></div><section class="manifest class-manifest"><div class="passengers"><div class="manifest-head"><span>${esc(tr('Alumnos'))}</span><span>${esc(tr('Últimos primero'))}</span></div><div id="class-roster">${roster}</div></div><article class="dossier" id="class-dossier">${selected ? dossierHtml(selected) : `<div class="empty">${esc(tr('Selecciona un alumno para abrir su expediente.'))}</div>`}</article></section></div>`;
+  main.querySelector('#back-to-classes').addEventListener('click', () => { state.selectedClass = null; renderClasses(); });
+  main.querySelector('#copy-class-link').addEventListener('click', async () => { await navigator.clipboard.writeText(matchingUrl); showToast(tr('Enlace copiado.')); });
+  main.querySelector('#edit-class-total')?.addEventListener('click', () => { const form = main.querySelector('#class-total-form'); form.hidden = !form.hidden; if (!form.hidden) form.querySelector('input').focus(); });
+  main.querySelector('#class-total-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault(); const form = event.currentTarget; const button = form.querySelector('button'); button.disabled = true;
+    try {
+      const result = await api('classes/total', { method: 'POST', body: { id: entry.id, total_students: form.elements.total_students.value } });
+      Object.assign(entry, result.class); renderClassDetail(entry); showToast(tr('Total actualizado.'));
+    } catch (error) { showToast(tr(error.message)); button.disabled = false; }
+  });
+  main.querySelectorAll('[data-class-session], [data-jump-session]').forEach((button) => button.addEventListener('click', () => {
+    const id = button.dataset.classSession || button.dataset.jumpSession;
+    const session = sessions.find((item) => item.id === id);
+    if (!session) return;
+    state.selectedClassSession = id;
+    main.querySelector('#class-dossier').innerHTML = dossierHtml(session);
+    main.querySelectorAll('[data-class-session]').forEach((item) => item.classList.toggle('active', item.dataset.classSession === id));
+    if (button.dataset.jumpSession) main.querySelector('#class-dossier').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
 }
 
 function renderTour() {
@@ -368,11 +514,13 @@ function valueHtml(value) {
 
 function dossierHtml(session) {
   const blocks = session.questionnaire?.blocks || []; const recommendations = session.recommendations || [];
+  const decision = decisionLabels[session.questionnaire?.guidance_decision];
   const feedback = new Map((session.recommendation_feedback || []).map((item) => [item.program_code, item.decision]));
   const demoLabels = demoCopy[window.RobinI18n?.getLocale()] || demoCopy.es;
-  return `${session.is_demo ? `<div class="demo-banner">${esc(demoLabels.banner)}</div>` : ''}<div class="dossier-top"><div><h2>${esc(session.first_name)} ${esc(session.last_name)}</h2><p>${esc(session.email)}${session.phone ? ` · ${esc(session.phone)}` : ''}</p></div><span class="score-stamp">${esc(session.area_label || areaNames[session.selected_area] || session.selected_area)}</span></div>
+  return `${session.is_tour_demo ? `<div class="demo-banner">${esc(demoLabels.banner)}</div>` : session.is_demo ? `<div class="demo-banner">${esc(tr('Ejemplo ficticio: las respuestas, las valoraciones y el orden de las recomendaciones son simulados. Las carreras pertenecen al catálogo real.'))}</div>` : ''}<div class="dossier-top"><div><h2>${esc(session.first_name)} ${esc(session.last_name)}</h2><p>${esc(session.email)}${session.phone ? ` · ${esc(session.phone)}` : ''}</p></div><span class="score-stamp">${esc(session.area_label || areaNames[session.selected_area] || session.selected_area)}</span></div>
     <div class="facts"><div class="fact"><span>Origen</span><strong>${esc(session.origin_city)}, ${esc(tr(session.origin_country))}</strong></div><div class="fact"><span>Colegio</span><strong>${esc(session.school)}</strong></div><div class="fact"><span>Sistema</span><strong>${esc(tr(session.academic_system))}</strong></div><div class="fact"><span>Fecha</span><strong>${esc(formatDate(session.created_at))}</strong></div></div>
-    <div class="dossier-body"><section class="answers"><div class="section-title"><h3>Respuestas</h3><span>${blocks.reduce((count, block) => count + (block.items?.length || 0), 0)} registradas</span></div>
+    <div class="dossier-body"><section class="answers"><div class="section-title"><h3>Respuestas</h3><span>${blocks.reduce((count, block) => count + (block.items?.length || 0), 0) + (decision ? 1 : 0)} registradas</span></div>
+      ${decision ? `<div class="answer-block"><h4>${esc(tr('Punto de partida'))}</h4><dl><div class="qa"><dt>${esc(tr('¿En qué punto estás al elegir qué estudiar?'))}</dt><dd>${esc(tr(decision))}</dd></div></dl></div>` : ''}
       ${blocks.map((block) => `<div class="answer-block"><h4>${esc(block.title)}</h4><dl>${(block.items || []).map((item) => `<div class="qa"><dt>${esc(item.q)}</dt><dd>${valueHtml(item.a)}</dd></div>`).join('')}</dl></div>`).join('')}
       <div class="answer-block"><h4>Asignaturas</h4><dl><div class="qa"><dd>${(session.academic_subjects || []).map((subject) => esc(tr(subject.name))).join(', ') || 'Sin asignaturas registradas'}</dd></div></dl></div></section>
     <section class="recommendations"><div class="section-title"><h3>Recomendaciones</h3><span>${recommendations.length} destinos</span></div><div class="rec-list">

@@ -42,20 +42,71 @@ async function refresh(body) {
   return { access_token: data.session.access_token, refresh_token: data.session.refresh_token };
 }
 
+async function allRows(makeQuery) {
+  const rows = [];
+  for (let offset = 0; ; offset += 500) {
+    const { data, error } = await makeQuery().range(offset, offset + 499);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < 500) return rows;
+  }
+}
+
 async function listSessions(profile) {
   if (profile.role === 'school' && !profile.school_id) return [];
-  const sessions = [];
-  for (let from = 0; ; from += 1000) {
+  const rows = await allRows(() => {
     let query = getAdminClient().from('matching_sessions')
       .select('*,recommendation_feedback(program_code,decision,created_at)')
-      .order('created_at', { ascending: false }).order('id', { ascending: false })
-      .range(from, from + 999);
+      .order('created_at', { ascending: false }).order('id', { ascending: false });
     if (profile.role === 'school') query = query.eq('school_id', profile.school_id);
-    const { data, error } = await query;
-    if (error) throw error;
-    sessions.push(...(data || []).map((session) => sessionForRole(session, profile)));
-    if (!data || data.length < 1000) return sessions;
-  }
+    return query;
+  });
+  return rows.map((session) => sessionForRole(session, profile));
+}
+
+async function listClasses(profile) {
+  if (profile.role === 'school' && !profile.school_id) return [];
+  return allRows(() => {
+    let query = getAdminClient().from('school_classes').select('*').order('created_at', { ascending: false });
+    if (profile.role === 'school') query = query.eq('school_id', profile.school_id);
+    return query;
+  });
+}
+
+async function listSchools(profile) {
+  if (profile.role !== 'robin') fail(403, 'Solo Robin puede consultar todos los colegios');
+  return allRows(() => getAdminClient().from('schools').select('id,name,status,access_code').order('name'));
+}
+
+async function createClass(profile, body) {
+  if (profile.role !== 'school' || !profile.school_id) fail(403, 'Solo el colegio puede crear sus clases');
+  const name = String(body.name || '').trim().replace(/\s+/g, ' ');
+  const academicYear = String(body.academic_year || '').trim();
+  const totalStudents = Number(body.total_students);
+  if (name.length < 2 || name.length > 120) fail(400, 'Indica el nombre de la clase');
+  if (academicYear.length < 4 || academicYear.length > 20) fail(400, 'Indica el curso académico');
+  if (!Number.isInteger(totalStudents) || totalStudents < 1 || totalStudents > 1000) fail(400, 'Indica el número total de alumnos (1–1000)');
+  const { data, error } = await getAdminClient().from('school_classes').insert({
+    school_id: profile.school_id,
+    name,
+    academic_year: academicYear,
+    total_students: totalStudents,
+    access_code: schoolAccessCode(name),
+  }).select('*').single();
+  if (error?.code === '23505') fail(409, 'Esa clase ya existe para este curso académico');
+  if (error) throw error;
+  return { class: data };
+}
+
+async function updateClassTotal(profile, body) {
+  if (profile.role !== 'school' || !profile.school_id) fail(403, 'Solo el colegio puede modificar sus clases');
+  const totalStudents = Number(body.total_students);
+  if (!Number.isInteger(totalStudents) || totalStudents < 1 || totalStudents > 1000) fail(400, 'Indica el número total de alumnos (1–1000)');
+  const { data, error } = await getAdminClient().from('school_classes')
+    .update({ total_students: totalStudents }).eq('id', body.id).eq('school_id', profile.school_id).select('*').maybeSingle();
+  if (error) throw error;
+  if (!data) fail(404, 'No encontramos esta clase en tu colegio');
+  return { class: data };
 }
 
 async function listApplications(profile) {
@@ -240,6 +291,10 @@ exports.handler = async (event) => {
     if (event.httpMethod === 'GET' && route === 'me') return json(200, { profile: context.profile });
     if (event.httpMethod === 'GET' && route === 'sessions') return json(200, { sessions: await listSessions(context.profile) });
     if (event.httpMethod === 'GET' && route === 'student-activity') return json(200, { students: await listStudentActivity(context.profile) });
+    if (event.httpMethod === 'GET' && route === 'classes') return json(200, { classes: await listClasses(context.profile) });
+    if (event.httpMethod === 'GET' && route === 'schools') return json(200, { schools: await listSchools(context.profile) });
+    if (event.httpMethod === 'POST' && route === 'classes') return json(201, await createClass(context.profile, body));
+    if (event.httpMethod === 'POST' && route === 'classes/total') return json(200, await updateClassTotal(context.profile, body));
     if (event.httpMethod === 'GET' && route === 'applications') return json(200, { applications: await listApplications(context.profile) });
     if (event.httpMethod === 'POST' && route === 'onboarding/complete') return json(200, await completeOnboarding(context.profile));
     if (event.httpMethod === 'POST' && route === 'applications/decision') return json(200, await decideApplication(context.profile, body, event));

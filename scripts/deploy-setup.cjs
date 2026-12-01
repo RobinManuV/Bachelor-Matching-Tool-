@@ -3,6 +3,7 @@ const path = require('node:path');
 const postgres = require('postgres');
 const { createClient } = require('@supabase/supabase-js');
 const { ROBIN_ADMIN_EMAILS, schoolPassword } = require('../lib/admin-access');
+const { seedDemoClass } = require('./seed-demo-class.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 const DEMO_SCHOOL = {
@@ -80,6 +81,7 @@ async function main() {
     });
 
     await sql.unsafe(fs.readFileSync(path.join(ROOT, 'supabase/seed.sql'), 'utf8'));
+    await seedDemoClass(sql);
     const [roles] = await sql`
       select count(*)::int as count
       from public.admin_profiles
