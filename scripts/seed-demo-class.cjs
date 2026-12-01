@@ -27,8 +27,8 @@ async function seedDemoClass(sql) {
           school_id, class_id, is_demo
         ) values (
           ${row.id}, now(), ${row.first_name}, ${row.last_name}, ${row.email}, ${row.phone}, ${row.school},
-          ${row.origin_city}, ${row.origin_country}, ${row.selected_area}, ${row.academic_system}, ${JSON.stringify(row.academic_subjects)}::jsonb,
-          ${JSON.stringify(row.questionnaire)}::jsonb, ${row.recommendation_source}, ${row.recommendation_model}, ${JSON.stringify(row.recommendations)}::jsonb,
+          ${row.origin_city}, ${row.origin_country}, ${row.selected_area}, ${row.academic_system}, ${tx.json(row.academic_subjects)},
+          ${tx.json(row.questionnaire)}, ${row.recommendation_source}, ${row.recommendation_model}, ${tx.json(row.recommendations)},
           ${school.id}, ${demoClass.id}, true
         )
         on conflict (id) do nothing
